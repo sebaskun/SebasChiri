@@ -1,0 +1,189 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { type Editor } from '@tiptap/react';
+import { nanoid } from 'nanoid';
+import { requestAI, AIError } from '@/lib/openrouter';
+import { resolveAnchor, isSuggestionStale, deduplicateSuggestions } from '@/lib/suggestions';
+import type { AISuggestion, CommentSuggestion } from '@/lib/types';
+
+const MIN_PARAGRAPH_LENGTH = 20;
+const MAX_PARALLEL_SCANS = 2;
+const STRUCTURAL_COOLDOWN_MS = 30_000;
+
+function extractOutline(editor: Editor): string[] {
+  const headings: string[] = [];
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'heading') {
+      headings.push('#'.repeat(node.attrs.level) + ' ' + node.textContent);
+    }
+  });
+  return headings;
+}
+
+export function useAISuggestions(editor: Editor | null, markdown: string) {
+  const [suggestions, setSuggestions] = useState<CommentSuggestion[]>([]);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
+
+  const suggestionsRef = useRef<CommentSuggestion[]>([]);
+  const scannedParagraphsRef = useRef<Set<string>>(new Set());
+  const prevBlockPosRef = useRef<number>(-1);
+  const lastHeadingsRef = useRef<string[]>([]);
+  const lastStructuralScanAt = useRef<number>(0);
+  const activeScansRef = useRef(0);
+  const markdownRef = useRef(markdown);
+
+  useEffect(() => { markdownRef.current = markdown; }, [markdown]);
+  useEffect(() => { suggestionsRef.current = suggestions; }, [suggestions]);
+
+  const pushSuggestions = useCallback(
+    (next: CommentSuggestion[]) => {
+      setSuggestions(next);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (editor?.commands as any)?.setSuggestions(next);
+    },
+    [editor]
+  );
+
+  const appendNewSuggestions = useCallback(
+    (incoming: AISuggestion[], doc: ReturnType<Editor['state']['doc']['nodeAt']> extends infer T ? NonNullable<T> extends never ? never : import('@tiptap/pm/model').Node : never) => {
+      const fresh = deduplicateSuggestions(incoming, suggestionsRef.current);
+      const newItems = fresh.reduce<CommentSuggestion[]>((acc, s) => {
+        const anchor = resolveAnchor(doc as import('@tiptap/pm/model').Node, s.anchor_text);
+        if (!anchor) return acc;
+        acc.push({
+          id: nanoid(),
+          type: s.type,
+          category: s.category,
+          anchor,
+          reason: s.reason,
+          replacement: s.replacement,
+          sectionContent: s.section_content,
+          status: 'pending',
+          createdAt: Date.now(),
+        });
+        return acc;
+      }, []);
+
+      if (newItems.length > 0) {
+        pushSuggestions([...suggestionsRef.current, ...newItems]);
+      }
+    },
+    [pushSuggestions]
+  );
+
+  const dismissSuggestion = useCallback(
+    (id: string) => {
+      const next = suggestionsRef.current.map((s) =>
+        s.id === id ? { ...s, status: 'dismissed' as const } : s
+      );
+      pushSuggestions(next);
+      setActiveSuggestionId((cur) => (cur === id ? null : cur));
+    },
+    [pushSuggestions]
+  );
+
+  // Staleness sweep on every markdown change
+  useEffect(() => {
+    if (!editor || suggestionsRef.current.length === 0) return;
+    const doc = editor.state.doc;
+    const hasStale = suggestionsRef.current.some(
+      (s) => s.status === 'pending' && isSuggestionStale(doc, s)
+    );
+    if (!hasStale) return;
+    const next = suggestionsRef.current.map((s) =>
+      s.status === 'pending' && isSuggestionStale(doc, s)
+        ? { ...s, status: 'dismissed' as const }
+        : s
+    );
+    pushSuggestions(next);
+  }, [markdown, editor, pushSuggestions]);
+
+  // Paragraph-on-leave + structural scan triggers
+  useEffect(() => {
+    if (!editor) return;
+
+    const runParagraphScan = async (content: string, outline: string[]) => {
+      if (activeScansRef.current >= MAX_PARALLEL_SCANS) return;
+      activeScansRef.current++;
+      try {
+        const response = await requestAI({
+          task: 'analyze',
+          document: markdownRef.current,
+          paragraph: content,
+          outline,
+        });
+        appendNewSuggestions(response.suggestions, editor.state.doc);
+      } catch (err) {
+        if (err instanceof AIError && err.code === 'no_key') return;
+        console.error('[paragraph scan]', err);
+      } finally {
+        activeScansRef.current--;
+      }
+    };
+
+    const runStructuralScan = async (doc: string) => {
+      setIsAnalyzing(true);
+      try {
+        const response = await requestAI({ task: 'structural', document: doc });
+        appendNewSuggestions(response.suggestions, editor.state.doc);
+      } catch (err) {
+        if (err instanceof AIError && err.code === 'no_key') return;
+        console.error('[structural scan]', err);
+      } finally {
+        setIsAnalyzing(false);
+      }
+    };
+
+    const onSelectionUpdate = () => {
+      const { $anchor } = editor.state.selection;
+      const currentBlockPos = $anchor.before($anchor.depth);
+
+      if (prevBlockPosRef.current !== -1 && currentBlockPos !== prevBlockPosRef.current) {
+        try {
+          const oldNode = editor.state.doc.nodeAt(prevBlockPosRef.current);
+          if (oldNode) {
+            const content = oldNode.textContent.trim();
+            if (content.length >= MIN_PARAGRAPH_LENGTH && !scannedParagraphsRef.current.has(content)) {
+              scannedParagraphsRef.current.add(content);
+              runParagraphScan(content, extractOutline(editor));
+            }
+          }
+        } catch { /* position out of bounds after edits */ }
+      }
+
+      prevBlockPosRef.current = currentBlockPos;
+    };
+
+    const onUpdate = () => {
+      const currentHeadings = extractOutline(editor);
+      if (currentHeadings.length > lastHeadingsRef.current.length) {
+        const now = Date.now();
+        if (now - lastStructuralScanAt.current >= STRUCTURAL_COOLDOWN_MS) {
+          lastStructuralScanAt.current = now;
+          lastHeadingsRef.current = currentHeadings;
+          runStructuralScan(markdownRef.current);
+        }
+      } else {
+        lastHeadingsRef.current = currentHeadings;
+      }
+    };
+
+    editor.on('selectionUpdate', onSelectionUpdate);
+    editor.on('update', onUpdate);
+
+    return () => {
+      editor.off('selectionUpdate', onSelectionUpdate);
+      editor.off('update', onUpdate);
+    };
+  }, [editor, appendNewSuggestions]);
+
+  return {
+    suggestions: suggestions.filter((s) => s.status === 'pending'),
+    isAnalyzing,
+    activeSuggestionId,
+    setActiveSuggestionId,
+    dismissSuggestion,
+  };
+}

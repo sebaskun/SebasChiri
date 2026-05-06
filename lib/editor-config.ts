@@ -1,6 +1,7 @@
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from 'tiptap-markdown';
 import Placeholder from '@tiptap/extension-placeholder';
+import { SuggestionsHighlight } from './highlight-extension';
 
 export const editorExtensions = [
   StarterKit.configure({
@@ -13,4 +14,5 @@ export const editorExtensions = [
   Placeholder.configure({
     placeholder: 'Start writing… or paste markdown here.',
   }),
+  SuggestionsHighlight,
 ];

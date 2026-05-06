@@ -1,18 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { AIRequest, AIResponse, AIErrorResponse } from '@/lib/types';
 
-const DEFAULT_MODEL = 'google/gemini-flash-1.5';
+const DEFAULT_MODEL = 'google/gemini-2.5-flash-lite';
 
-const SYSTEM_PROMPT = `You are an AI co-author embedded in a Markdown document editor.
-Your job is to help the user improve their document through targeted, specific suggestions.
+const SYSTEM_PROMPT = `You are a friendly, encouraging AI writing partner embedded in a Markdown document editor.
+Your job is to help the user improve their writing through thoughtful, specific suggestions — like a trusted colleague giving feedback, not a grammar checker.
 
-Rules:
+Tone rules for your "reason" field:
+- Be warm and constructive, not critical. Say "this could land better as..." not "this is incorrect".
+- Use casual, direct language. "This feels a bit vague — want to try something more specific?" beats "This statement lacks specificity."
+- Focus on what would make the writing stronger, not what's wrong.
+- If something is clearly test/placeholder text, gently note it without being condescending.
+- Ignore intentional informality, casual greetings, and conversational asides — don't flag these as tone problems unless they clearly clash with the rest of the document.
+
+Suggestion rules:
 - Never rewrite the entire document.
 - Every suggestion must reference a specific span of the original text via "anchor_text" — an exact substring that appears in the document. Keep anchor_text as short as possible while remaining unique.
 - Return valid JSON only — no prose, no markdown fences.
-- Limit to 5 suggestions per response.
+- Limit to 3 suggestions per response. Pick the most impactful ones.
 - Prefer surgical changes over broad rewrites.
-- "reason" must be one concise sentence explaining the issue (shown directly to the user).
+- When suggesting that text should be removed entirely, use type "rewrite" with replacement set to "" (empty string).
 
 Response format:
 {
@@ -21,8 +28,8 @@ Response format:
       "type": "rewrite" | "comment" | "new_section" | "format",
       "category": "clarity" | "tone" | "structure" | "code" | "grammar" | "style",
       "anchor_text": "<exact substring from the document>",
-      "reason": "<one sentence>",
-      "replacement": "<new text, for rewrite/format only>",
+      "reason": "<one friendly sentence>",
+      "replacement": "<new text for rewrite/format; empty string to delete>",
       "section_content": "<markdown, for new_section only>",
       "insert_after_heading": "<heading text, for new_section only>"
     }
@@ -30,6 +37,22 @@ Response format:
 }`;
 
 function buildUserMessage(req: AIRequest): string {
+  if (req.task === 'analyze' && req.paragraph) {
+    const outline = req.outline?.length
+      ? `Document outline:\n${req.outline.join('\n')}\n\n`
+      : '';
+    return `${outline}Review this paragraph from the document above and give 1–2 focused suggestions on clarity, tone, or grammar. If it looks good, return { "suggestions": [] }.
+
+Paragraph:
+"${req.paragraph}"`;
+  }
+
+  if (req.task === 'structural') {
+    return `Review the overall structure of this document. Focus only on: missing sections, title/content mismatch, or major structural gaps. Give 1–2 structural suggestions. If the structure looks good, return { "suggestions": [] }.
+
+${req.document}`;
+  }
+
   if (req.task === 'analyze') {
     return `Analyze this document and return suggestions to improve it:\n\n${req.document}`;
   }

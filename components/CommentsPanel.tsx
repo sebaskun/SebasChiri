@@ -1,0 +1,64 @@
+'use client';
+
+import type { CommentSuggestion } from '@/lib/types';
+import CommentCard from './CommentCard';
+import { Loader2 } from 'lucide-react';
+
+interface CommentsPanelProps {
+  suggestions: CommentSuggestion[];
+  isAnalyzing: boolean;
+  activeSuggestionId: string | null;
+  onFocus: (id: string) => void;
+  onDismiss: (id: string) => void;
+  onRemove: (id: string) => void;
+}
+
+export default function CommentsPanel({
+  suggestions,
+  isAnalyzing,
+  activeSuggestionId,
+  onFocus,
+  onDismiss,
+  onRemove,
+}: CommentsPanelProps) {
+  const isVisible = isAnalyzing || suggestions.length > 0;
+
+  return (
+    <div
+      className={`
+        flex flex-col border-l border-gray-200 bg-gray-50 overflow-y-auto
+        transition-all duration-300 ease-in-out shrink-0
+        ${isVisible ? 'w-72' : 'w-0 border-l-0 overflow-hidden'}
+      `}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-200 bg-white sticky top-0">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+          {suggestions.length > 0
+            ? `${suggestions.length} suggestion${suggestions.length === 1 ? '' : 's'}`
+            : 'Suggestions'}
+        </span>
+        {isAnalyzing && (
+          <Loader2 size={12} className="text-gray-400 animate-spin" />
+        )}
+      </div>
+
+      {/* Cards */}
+      <div className="flex flex-col gap-2 p-3">
+        {suggestions.map((s) => (
+          <CommentCard
+            key={s.id}
+            suggestion={s}
+            isActive={s.id === activeSuggestionId}
+            onFocus={onFocus}
+            onDismiss={onDismiss}
+            onRemove={onRemove}
+          />
+        ))}
+        {suggestions.length === 0 && isAnalyzing && (
+          <p className="text-xs text-gray-400 text-center py-4">Analyzing document…</p>
+        )}
+      </div>
+    </div>
+  );
+}

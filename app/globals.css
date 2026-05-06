@@ -53,3 +53,24 @@ body {
 .prose .tiptap code { background: #f3f4f6; padding: 0.15em 0.35em; border-radius: 3px; font-size: 0.875em; }
 .prose .tiptap pre  { background: #1e1e1e; color: #d4d4d4; padding: 1em; border-radius: 6px; overflow-x: auto; margin: 1em 0; }
 .prose .tiptap pre code { background: none; padding: 0; font-size: 0.875em; }
+
+/* Suggestion highlights */
+.suggestion-highlight {
+  border-radius: 2px;
+  transition: background-color 0.2s;
+  cursor: pointer;
+}
+.suggestion-highlight--clarity   { background-color: #dbeafe; }
+.suggestion-highlight--tone      { background-color: #ede9fe; }
+.suggestion-highlight--structure { background-color: #ffedd5; }
+.suggestion-highlight--code      { background-color: #cffafe; }
+.suggestion-highlight--grammar   { background-color: #dcfce7; }
+.suggestion-highlight--style     { background-color: #fce7f3; }
+
+.suggestion-highlight.is-active  { filter: brightness(0.9); outline: 2px solid currentColor; outline-offset: 1px; }
+
+@keyframes suggestion-pulse {
+  0%, 100% { filter: brightness(1); }
+  50%       { filter: brightness(0.75); }
+}
+.suggestion-highlight.is-pulsing { animation: suggestion-pulse 0.5s ease-in-out 2; }

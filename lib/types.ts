@@ -1,4 +1,4 @@
-export type TaskType = 'analyze' | 'rewrite' | 'refine';
+export type TaskType = 'analyze' | 'rewrite' | 'refine' | 'structural';
 export type SuggestionType = 'rewrite' | 'comment' | 'new_section' | 'format';
 export type SuggestionCategory = 'clarity' | 'tone' | 'structure' | 'code' | 'grammar' | 'style';
 
@@ -16,6 +16,10 @@ export interface AIRequest {
   task: TaskType;
   document: string;
   model?: string;
+
+  // For paragraph scan
+  paragraph?: string;
+  outline?: string[];
 
   // For 'rewrite'
   selection?: {
@@ -39,4 +43,22 @@ export type AIErrorCode = 'no_key' | 'upstream_error' | 'parse_error';
 export interface AIErrorResponse {
   error: string;
   code: AIErrorCode;
+}
+
+export interface CommentAnchor {
+  from: number;
+  to: number;
+  originalText: string;
+}
+
+export interface CommentSuggestion {
+  id: string;
+  type: SuggestionType;
+  category: SuggestionCategory;
+  anchor: CommentAnchor | null;
+  reason: string;
+  replacement?: string;
+  sectionContent?: string;
+  status: 'pending' | 'dismissed';
+  createdAt: number;
 }
