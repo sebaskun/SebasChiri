@@ -37,6 +37,7 @@ export default function Editor() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [creditsRefreshKey, setCreditsRefreshKey] = useState(0);
   const [focusKey, setFocusKey] = useState(0);
+  const [aiEnabled, setAIEnabled] = useState(true);
   const [selectionRect, setSelectionRect] = useState<DOMRect | null>(null);
   const [rewriteRect, setRewriteRect] = useState<DOMRect | null>(null);
   const [isRewriting, setIsRewriting] = useState(false);
@@ -44,8 +45,10 @@ export default function Editor() {
   const shouldSelectAnchorRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markdownRef = useRef(markdown);
+  const aiEnabledRef = useRef(aiEnabled);
   const lastSelectionRectRef = useRef<DOMRect | null>(null);
   useEffect(() => { markdownRef.current = markdown; }, [markdown]);
+  useEffect(() => { aiEnabledRef.current = aiEnabled; }, [aiEnabled]);
 
   const refreshCredits = useCallback(() => setCreditsRefreshKey((k) => k + 1), []);
 
@@ -95,7 +98,16 @@ export default function Editor() {
     refineSuggestion,
     tryAgainSuggestion,
     dismissSuggestion,
-  } = useAISuggestions(editor, markdown);
+  } = useAISuggestions(editor, markdown, aiEnabled);
+
+  useEffect(() => {
+    if (aiEnabled) return;
+    queueMicrotask(() => {
+      setSelectionRect(null);
+      setRewriteRect(null);
+      setIsRewriting(false);
+    });
+  }, [aiEnabled]);
 
   // Always re-triggers the focus effect even when clicking the same card twice
   const handleFocusSuggestion = useCallback((id: string, options: FocusOptions = {}) => {
@@ -194,7 +206,7 @@ export default function Editor() {
   useEffect(() => {
     if (!editor) return;
     const onSelectionUpdate = () => {
-      if (editor.state.selection.empty) {
+      if (!aiEnabledRef.current || editor.state.selection.empty) {
         setSelectionRect(null);
         return;
       }
@@ -211,7 +223,7 @@ export default function Editor() {
   }, [editor]);
 
   const handleSelectionRewrite = useCallback(async ({ instruction, progressLabel }: SelectionAction) => {
-    if (!editor) return;
+    if (!editor || !aiEnabledRef.current) return;
     const { from, to } = editor.state.selection;
     const selectedText = editor.state.doc.textBetween(from, to, ' ');
     if (!selectedText.trim()) return;
@@ -232,7 +244,7 @@ export default function Editor() {
         instruction,
       });
       const suggestion = response.suggestions[0];
-      if (suggestion) addReviewingSuggestion(suggestion);
+      if (aiEnabledRef.current && suggestion) addReviewingSuggestion(suggestion);
     } catch (err) {
       if (!(err instanceof AIError && err.code === 'no_key')) {
         console.error('[selection rewrite]', err);
@@ -246,17 +258,21 @@ export default function Editor() {
 
   return (
     <div className="flex flex-col h-screen bg-white">
-      {selectionRect && !isRewriting && (
+      {aiEnabled && selectionRect && !isRewriting && (
         <SelectionToolbar
           rect={selectionRect}
           onAction={handleSelectionRewrite}
           onDismiss={() => setSelectionRect(null)}
         />
       )}
-      {isRewriting && rewriteRect && (
+      {aiEnabled && isRewriting && rewriteRect && (
         <SelectionToolbarLoading rect={rewriteRect} label={rewriteLabel} />
       )}
-      <Toolbar editor={editor} />
+      <Toolbar
+        editor={editor}
+        aiEnabled={aiEnabled}
+        onToggleAI={() => setAIEnabled((enabled) => !enabled)}
+      />
       <div className="flex flex-1 min-h-0">
         {/* Editor column */}
         <div className="flex-1 overflow-y-auto min-h-0">

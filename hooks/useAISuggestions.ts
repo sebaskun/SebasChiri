@@ -39,7 +39,7 @@ function freshenAnchor(editor: Editor, suggestion: CommentSuggestion): CommentAn
   );
 }
 
-export function useAISuggestions(editor: Editor | null, markdown: string) {
+export function useAISuggestions(editor: Editor | null, markdown: string, aiEnabled = true) {
   const [suggestions, setSuggestions] = useState<CommentSuggestion[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [scanningLabel, setScanningLabel] = useState<string | null>(null);
@@ -52,9 +52,22 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
   const lastStructuralScanAt = useRef<number>(0);
   const activeScansRef = useRef(0);
   const markdownRef = useRef(markdown);
+  const aiEnabledRef = useRef(aiEnabled);
 
   useEffect(() => { markdownRef.current = markdown; }, [markdown]);
+  useEffect(() => { aiEnabledRef.current = aiEnabled; }, [aiEnabled]);
   useEffect(() => { suggestionsRef.current = suggestions; }, [suggestions]);
+
+  useEffect(() => {
+    if (aiEnabled) return;
+    queueMicrotask(() => {
+      setIsAnalyzing(false);
+      setScanningLabel(null);
+      setActiveSuggestionId(null);
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (editor?.commands as any)?.setSuggestions([]);
+  }, [aiEnabled, editor]);
 
   const pushSuggestions = useCallback(
     (next: CommentSuggestion[]) => {
@@ -87,6 +100,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
       }, []);
 
       if (newItems.length > 0) {
+        if (!aiEnabledRef.current) return;
         pushSuggestions([...suggestionsRef.current, ...newItems]);
       }
     },
@@ -95,6 +109,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
   const addReviewingSuggestion = useCallback(
     (incoming: AISuggestion): boolean => {
+      if (!aiEnabledRef.current) return false;
       if (!editor) return false;
       const anchor = resolveAnchor(editor.state.doc, incoming.anchor_text);
       if (!anchor) return false;
@@ -117,6 +132,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
   const showSuggestion = useCallback(
     (id: string) => {
+      if (!aiEnabledRef.current) return;
       const next = suggestionsRef.current.map((s) =>
         s.id === id ? { ...s, status: 'reviewing' as const } : s
       );
@@ -127,6 +143,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
   const acceptSuggestion = useCallback(
     (id: string) => {
+      if (!aiEnabledRef.current) return;
       const s = suggestionsRef.current.find((s) => s.id === id);
       if (!s?.anchor || !editor || s.replacement === undefined) return;
 
@@ -158,6 +175,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
   const rejectSuggestion = useCallback(
     (id: string) => {
+      if (!aiEnabledRef.current) return;
       const next = suggestionsRef.current.map((s) =>
         s.id === id ? { ...s, status: 'pending' as const } : s
       );
@@ -179,6 +197,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
   const refineSuggestion = useCallback(
     async (id: string, prompt: string) => {
+      if (!aiEnabledRef.current) return;
       const s = suggestionsRef.current.find((s) => s.id === id);
       if (!s?.anchor || !editor) return;
 
@@ -196,6 +215,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
           refinementPrompt: prompt,
         });
         const incoming = response.suggestions[0];
+        if (!aiEnabledRef.current) return;
 
         // Guard: suggestion may have been dismissed while the API call was in flight
         const current = suggestionsRef.current.find((s) => s.id === id);
@@ -267,6 +287,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
   const tryAgainSuggestion = useCallback(
     (id: string) => {
+      if (!aiEnabledRef.current) return;
       if (!editor) return;
       const s = suggestionsRef.current.find((s) => s.id === id);
       if (!s?.anchor) return;
@@ -282,7 +303,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
   // Staleness sweep on every markdown change. Re-resolve shifted anchors before
   // marking them stale so edits elsewhere do not dismiss unrelated suggestions.
   useEffect(() => {
-    if (!editor || suggestionsRef.current.length === 0) return;
+    if (!aiEnabled || !editor || suggestionsRef.current.length === 0) return;
     const doc = editor.state.doc;
     const isActive = (s: (typeof suggestionsRef.current)[0]) =>
       s.status === 'pending' || s.status === 'reviewing';
@@ -300,13 +321,14 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     });
 
     if (changed) pushSuggestions(next);
-  }, [markdown, editor, pushSuggestions]);
+  }, [markdown, aiEnabled, editor, pushSuggestions]);
 
   // Paragraph-on-leave + structural scan triggers
   useEffect(() => {
-    if (!editor) return;
+    if (!aiEnabled || !editor) return;
 
     const runParagraphScan = async (content: string, outline: string[]) => {
+      if (!aiEnabledRef.current) return;
       if (activeScansRef.current >= MAX_PARALLEL_SCANS) return;
       activeScansRef.current++;
       const label = content.length > 28 ? content.slice(0, 28).trimEnd() + '…' : content;
@@ -318,6 +340,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
           paragraph: content,
           outline,
         });
+        if (!aiEnabledRef.current) return;
         appendNewSuggestions(response.suggestions, editor.state.doc);
       } catch (err) {
         if (isExpectedBackgroundAIError(err)) return;
@@ -329,10 +352,12 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     };
 
     const runStructuralScan = async (doc: string) => {
+      if (!aiEnabledRef.current) return;
       setIsAnalyzing(true);
       setScanningLabel('Reviewing document structure');
       try {
         const response = await requestAI({ task: 'structural', document: doc });
+        if (!aiEnabledRef.current) return;
         appendNewSuggestions(response.suggestions, editor.state.doc);
       } catch (err) {
         if (isExpectedBackgroundAIError(err)) return;
@@ -388,14 +413,14 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
       editor.off('selectionUpdate', onSelectionUpdate);
       editor.off('update', onUpdate);
     };
-  }, [editor, appendNewSuggestions]);
+  }, [aiEnabled, editor, appendNewSuggestions]);
 
   return {
-    suggestions: suggestions.filter(
+    suggestions: aiEnabled ? suggestions.filter(
       (s) => s.status === 'pending' || s.status === 'reviewing' || s.status === 'stale'
-    ),
-    isAnalyzing,
-    scanningLabel,
+    ) : [],
+    isAnalyzing: aiEnabled ? isAnalyzing : false,
+    scanningLabel: aiEnabled ? scanningLabel : null,
     activeSuggestionId,
     setActiveSuggestionId,
     addReviewingSuggestion,

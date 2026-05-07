@@ -8,10 +8,13 @@ import {
   List, ListOrdered,
   Quote,
   Undo2, Redo2,
+  Sparkles,
 } from 'lucide-react';
 
 interface ToolbarProps {
   editor: Editor | null;
+  aiEnabled: boolean;
+  onToggleAI: () => void;
 }
 
 interface ToolbarButton {
@@ -22,7 +25,7 @@ interface ToolbarButton {
   disabled?: boolean;
 }
 
-export default function Toolbar({ editor }: ToolbarProps) {
+export default function Toolbar({ editor, aiEnabled, onToggleAI }: ToolbarProps) {
   if (!editor) return null;
 
   const groups: ToolbarButton[][] = [
@@ -111,30 +114,48 @@ export default function Toolbar({ editor }: ToolbarProps) {
   ];
 
   return (
-    <div className="flex items-center gap-1 px-4 py-2 border-b border-gray-200 bg-white flex-wrap">
-      {groups.map((group, i) => (
-        <div key={i} className="flex items-center gap-0.5">
-          {i > 0 && <div className="w-px h-5 bg-gray-200 mx-1" />}
-          {group.map((btn) => (
-            <button
-              key={btn.label}
-              onClick={btn.action}
-              disabled={btn.disabled}
-              title={btn.label}
-              className={`
-                p-1.5 rounded transition-colors
-                ${btn.isActive
-                  ? 'bg-gray-900 text-white'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                }
-                ${btn.disabled ? 'opacity-30 cursor-not-allowed' : ''}
-              `}
-            >
-              {btn.icon}
-            </button>
-          ))}
-        </div>
-      ))}
+    <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-gray-200 bg-white">
+      <div className="flex items-center gap-1 flex-wrap">
+        {groups.map((group, i) => (
+          <div key={i} className="flex items-center gap-0.5">
+            {i > 0 && <div className="w-px h-5 bg-gray-200 mx-1" />}
+            {group.map((btn) => (
+              <button
+                key={btn.label}
+                onClick={btn.action}
+                disabled={btn.disabled}
+                title={btn.label}
+                className={`
+                  p-1.5 rounded transition-colors
+                  ${btn.isActive
+                    ? 'bg-gray-900 text-white'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                  }
+                  ${btn.disabled ? 'opacity-30 cursor-not-allowed' : ''}
+                `}
+              >
+                {btn.icon}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={onToggleAI}
+        title={aiEnabled ? 'Disable AI mode' : 'Enable AI mode'}
+        aria-pressed={aiEnabled}
+        className={`
+          inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all
+          ${aiEnabled
+            ? 'border-indigo-200 bg-indigo-50 text-indigo-700 shadow-[0_6px_18px_rgba(79,70,229,0.10)] hover:bg-indigo-100'
+            : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700'
+          }
+        `}
+      >
+        <Sparkles size={13} />
+        AI {aiEnabled ? 'on' : 'off'}
+      </button>
     </div>
   );
 }
