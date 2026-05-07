@@ -35,7 +35,7 @@ export async function GET(): Promise<NextResponse<CreditsResponse | ErrorRespons
 
   // OpenRouter returns { data: { total_credits, usage } }
   const total = data?.data?.total_credits ?? 0;
-  const used = data?.data?.usage ?? 0;
+  const used = data?.data?.total_usage ?? 0;
 
   return NextResponse.json({
     totalCredits: total,

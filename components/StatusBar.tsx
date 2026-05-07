@@ -12,24 +12,25 @@ interface StatusBarProps {
 }
 
 function CreditsIndicator({ refreshKey }: { refreshKey?: number }) {
-  const [remaining, setRemaining] = useState<number | null>(null);
+  const [credits, setCredits] = useState<{ remaining: number; total: number } | null>(null);
 
   useEffect(() => {
     fetchCredits().then((c) => {
-      if (c !== null) setRemaining(c.remainingCredits);
+      if (c !== null) setCredits({ remaining: c.remainingCredits, total: c.totalCredits });
     });
   }, [refreshKey]);
 
-  if (remaining === null) return null;
+  if (credits === null || credits.total === 0) return null;
 
+  const pct = Math.max(0, Math.min(100, (credits.remaining / credits.total) * 100));
   const color =
-    remaining < 0.2 ? 'text-red-500' :
-    remaining < 1.0 ? 'text-yellow-500' :
+    pct < 5  ? 'text-red-500' :
+    pct < 20 ? 'text-yellow-500' :
     'text-green-500';
 
   return (
     <span className={color}>
-      ${remaining.toFixed(3)} left
+      {pct.toFixed(1)}% credits left
     </span>
   );
 }
