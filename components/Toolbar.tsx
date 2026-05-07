@@ -9,6 +9,7 @@ import {
   Quote,
   Undo2, Redo2,
   Sparkles,
+  Feather,
 } from 'lucide-react';
 
 interface ToolbarProps {
@@ -116,6 +117,16 @@ export default function Toolbar({ editor, aiEnabled, onToggleAI }: ToolbarProps)
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-gray-200 bg-white">
       <div className="flex items-center gap-1 flex-wrap">
+        {/* Wordmark */}
+        <div className="flex items-center gap-1.5 mr-2">
+          <div className="flex items-center justify-center w-6 h-6 rounded-md bg-indigo-600">
+            <Feather size={13} className="text-white" strokeWidth={2.2} />
+          </div>
+          <span className="text-sm font-semibold tracking-tight leading-none">
+            <span className="text-gray-400 font-normal">Sebas</span><span className="text-indigo-600">Chiri</span>
+          </span>
+        </div>
+        <div className="w-px h-5 bg-gray-200 mr-1" />
         {groups.map((group, i) => (
           <div key={i} className="flex items-center gap-0.5">
             {i > 0 && <div className="w-px h-5 bg-gray-200 mx-1" />}
