@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, Send } from 'lucide-react';
 import type { CommentSuggestion, SuggestionCategory } from '@/lib/types';
 
 type FocusOptions = { selectAnchor?: boolean };
@@ -33,13 +34,16 @@ interface CommentCardProps {
   onShow: (id: string) => void;
   onAccept: (id: string) => void;
   onReject: (id: string) => void;
+  onRefine: (id: string, prompt: string) => void;
+  onTryAgain: (id: string) => void;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
-export default function CommentCard({ suggestion, isActive, focusKey, onFocus, onShow, onAccept, onReject, onDismiss, onRemove }: CommentCardProps) {
+export default function CommentCard({ suggestion, isActive, focusKey, onFocus, onShow, onAccept, onReject, onRefine, onTryAgain, onDismiss, onRemove }: CommentCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [refineText, setRefineText] = useState('');
   const colors = CATEGORY_COLORS[suggestion.category];
 
   useEffect(() => {
@@ -119,48 +123,100 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
       <p className="mb-3 text-xs leading-5 text-gray-500">{reason}</p>
 
       {/* Actions */}
-      <div className="flex gap-2">
-        {hasReplacement && !isReviewing && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onShow(suggestion.id); }}
-              className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-50"
-            >
-              Show suggestion
-            </button>
-        )}
-        {isReviewing && (
-          <>
-            <button
-              onClick={(e) => { e.stopPropagation(); onAccept(suggestion.id); }}
-              className="flex-1 rounded-md border border-green-200 px-2 py-1 text-xs text-green-700 transition-colors hover:bg-green-50"
-            >
-              Accept
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); onReject(suggestion.id); }}
-              className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-50"
-            >
-              Reject
-            </button>
-          </>
-        )}
-        {isDeletion && (
+      {suggestion.status === 'stale' ? (
+        <div className="flex items-center justify-between text-xs text-amber-600">
+          <span>Selection changed</span>
           <button
-            onClick={(e) => { e.stopPropagation(); onRemove(suggestion.id); }}
-            className="flex-1 rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 transition-colors hover:bg-red-50"
+            onClick={(e) => { e.stopPropagation(); onTryAgain(suggestion.id); }}
+            className="underline hover:text-amber-800 transition-colors"
           >
-            Remove
+            Try again
           </button>
-        )}
-        {!isReviewing && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onDismiss(suggestion.id); }}
-            className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-50"
-          >
-            Dismiss
-          </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex gap-2">
+            {hasReplacement && !isReviewing && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onShow(suggestion.id); }}
+                className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-50"
+              >
+                Show suggestion
+              </button>
+            )}
+            {isReviewing && (
+              <>
+                <button
+                  onClick={(e) => { e.stopPropagation(); onAccept(suggestion.id); }}
+                  className="flex-1 rounded-md border border-green-200 px-2 py-1 text-xs text-green-700 transition-colors hover:bg-green-50"
+                >
+                  Accept
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); onReject(suggestion.id); }}
+                  className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-50"
+                >
+                  Reject
+                </button>
+              </>
+            )}
+            {isDeletion && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onRemove(suggestion.id); }}
+                className="flex-1 rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 transition-colors hover:bg-red-50"
+              >
+                Remove
+              </button>
+            )}
+            {!isReviewing && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onDismiss(suggestion.id); }}
+                className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-50"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+
+          {/* Refine input — shown when diff is visible */}
+          {isReviewing && (
+            <div className="mt-2 flex items-center gap-1.5">
+              <input
+                value={refineText}
+                onChange={(e) => setRefineText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && refineText.trim()) {
+                    onRefine(suggestion.id, refineText.trim());
+                    setRefineText('');
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                disabled={!!suggestion.isRefining}
+                placeholder={suggestion.refineError ? "Couldn't refine — try again" : 'Refine… e.g. make it shorter'}
+                className={`flex-1 rounded-md border px-2 py-1 text-xs outline-none disabled:opacity-50 ${
+                  suggestion.refineError
+                    ? 'border-red-300 bg-red-50 placeholder:text-red-400'
+                    : 'border-gray-200 bg-gray-50 placeholder:text-gray-400 focus:border-indigo-300'
+                }`}
+              />
+              {suggestion.isRefining ? (
+                <Loader2 size={12} className="shrink-0 animate-spin text-gray-400" />
+              ) : (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (refineText.trim()) { onRefine(suggestion.id, refineText.trim()); setRefineText(''); }
+                  }}
+                  disabled={!refineText.trim()}
+                  className="shrink-0 rounded p-1 text-gray-400 transition-colors hover:text-indigo-500 disabled:opacity-30"
+                >
+                  <Send size={12} />
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

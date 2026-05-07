@@ -72,6 +72,15 @@ body {
 .suggestion-highlight--grammar   { background-color: rgba(187, 247, 208, 0.50); }
 .suggestion-highlight--style     { background-color: rgba(251, 207, 232, 0.52); }
 
+@keyframes refining-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%       { opacity: 0.3; }
+}
+.suggestion-highlight.is-refining {
+  opacity: 0.55;
+  animation: refining-pulse 1.4s ease-in-out infinite;
+}
+
 .suggestion-highlight.is-active {
   filter: brightness(0.96);
   outline: 2px solid rgba(129, 140, 248, 0.42);

@@ -37,9 +37,13 @@ export const SuggestionsHighlight = Extension.create({
                   ),
                 ];
               }
+              const cls = [
+                `suggestion-highlight suggestion-highlight--${s.category}`,
+                s.isRefining ? 'is-refining' : '',
+              ].filter(Boolean).join(' ');
               return [
                 Decoration.inline(s.anchor!.from, s.anchor!.to, {
-                  class: `suggestion-highlight suggestion-highlight--${s.category}`,
+                  class: cls,
                   'data-suggestion-id': s.id,
                 }),
               ];

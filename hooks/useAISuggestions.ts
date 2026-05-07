@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Editor } from '@tiptap/react';
 import { nanoid } from 'nanoid';
 import { requestAI, AIError } from '@/lib/openrouter';
-import { resolveAnchor, isSuggestionStale, deduplicateSuggestions } from '@/lib/suggestions';
-import type { AISuggestion, CommentSuggestion } from '@/lib/types';
+import { resolveAnchor, resolveAnchorConfident, isSuggestionStale, deduplicateSuggestions } from '@/lib/suggestions';
+import type { AISuggestion, CommentAnchor, CommentSuggestion } from '@/lib/types';
 
 const MIN_PARAGRAPH_LENGTH = 20;
 const MAX_PARALLEL_SCANS = 2;
@@ -28,6 +28,15 @@ function extractOutline(editor: Editor): string[] {
     }
   });
   return headings;
+}
+
+function freshenAnchor(editor: Editor, suggestion: CommentSuggestion): CommentAnchor | null {
+  if (!suggestion.anchor) return null;
+  return resolveAnchorConfident(
+    editor.state.doc,
+    suggestion.anchor.originalText,
+    suggestion.anchor.from
+  );
 }
 
 export function useAISuggestions(editor: Editor | null, markdown: string) {
@@ -120,21 +129,28 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     (id: string) => {
       const s = suggestionsRef.current.find((s) => s.id === id);
       if (!s?.anchor || !editor || s.replacement === undefined) return;
+
+      // Re-resolve at use-time — stored positions may have drifted
+      const freshAnchor = freshenAnchor(editor, s);
+      if (!freshAnchor) {
+        pushSuggestions(suggestionsRef.current.map((s) =>
+          s.id === id ? { ...s, status: 'stale' as const } : s
+        ));
+        return;
+      }
+
       editor.chain().focus()
-        .deleteRange({ from: s.anchor.from, to: s.anchor.to })
-        .insertContentAt(s.anchor.from, s.replacement)
+        .deleteRange({ from: freshAnchor.from, to: freshAnchor.to })
+        .insertContentAt(freshAnchor.from, s.replacement)
         .run();
-      // Mark the updated paragraph as already-scanned so the paragraph-on-leave
-      // trigger doesn't immediately re-analyze text the user just approved.
       try {
-        const $pos = editor.state.doc.resolve(s.anchor.from);
+        const $pos = editor.state.doc.resolve(freshAnchor.from);
         const paraText = $pos.node($pos.depth).textContent.trim();
         if (paraText) scannedParagraphsRef.current.add(paraText);
-      } catch { /* anchor shifted, safe to skip */ }
-      const next = suggestionsRef.current.map((s) =>
+      } catch { /* ok */ }
+      pushSuggestions(suggestionsRef.current.map((s) =>
         s.id === id ? { ...s, status: 'dismissed' as const } : s
-      );
-      pushSuggestions(next);
+      ));
       setActiveSuggestionId((cur) => (cur === id ? null : cur));
     },
     [editor, pushSuggestions]
@@ -161,7 +177,99 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     [pushSuggestions]
   );
 
-  // Staleness sweep on every markdown change
+  const refineSuggestion = useCallback(
+    async (id: string, prompt: string) => {
+      const s = suggestionsRef.current.find((s) => s.id === id);
+      if (!s?.anchor || !editor) return;
+
+      // Soft-freeze: pulse the highlight while refining
+      pushSuggestions(suggestionsRef.current.map((s) =>
+        s.id === id ? { ...s, isRefining: true } : s
+      ));
+
+      try {
+        const response = await requestAI({
+          task: 'refine',
+          document: markdownRef.current,
+          originalAnchorText: s.anchor.originalText,
+          currentReplacement: s.replacement,
+          refinementPrompt: prompt,
+        });
+        const incoming = response.suggestions[0];
+
+        // Guard: suggestion may have been dismissed while the API call was in flight
+        const current = suggestionsRef.current.find((s) => s.id === id);
+        if (!current || current.status === 'dismissed') return;
+
+        if (!incoming) {
+          pushSuggestions(suggestionsRef.current.map((s) =>
+            s.id === id ? { ...s, isRefining: false } : s
+          ));
+          return;
+        }
+
+        // Re-resolve anchor — document may have changed during the API call
+        const freshAnchor = resolveAnchorConfident(
+          editor.state.doc,
+          s.anchor.originalText,
+          s.anchor.from
+        );
+        if (!freshAnchor) {
+          pushSuggestions(suggestionsRef.current.map((s) =>
+            s.id === id ? { ...s, isRefining: false, status: 'stale' as const } : s
+          ));
+          return;
+        }
+
+        pushSuggestions(suggestionsRef.current.map((s) =>
+          s.id === id
+            ? {
+                ...s,
+                isRefining: false,
+                anchor: freshAnchor,
+                title: incoming.title ?? s.title,
+                reason: incoming.reason,
+                replacement: incoming.replacement,
+                status: 'reviewing' as const,
+              }
+            : s
+        ));
+      } catch (err) {
+        if (isExpectedBackgroundAIError(err)) {
+          pushSuggestions(suggestionsRef.current.map((s) =>
+            s.id === id ? { ...s, isRefining: false } : s
+          ));
+          return;
+        }
+        console.error('[refine]', err);
+        pushSuggestions(suggestionsRef.current.map((s) =>
+          s.id === id ? { ...s, isRefining: false, refineError: true } : s
+        ));
+        setTimeout(() => {
+          pushSuggestions(suggestionsRef.current.map((s) =>
+            s.id === id ? { ...s, refineError: false } : s
+          ));
+        }, 3000);
+      }
+    },
+    [editor, pushSuggestions]
+  );
+
+  const tryAgainSuggestion = useCallback(
+    (id: string) => {
+      if (!editor) return;
+      const s = suggestionsRef.current.find((s) => s.id === id);
+      if (!s?.anchor) return;
+      const freshAnchor = freshenAnchor(editor, s);
+      if (!freshAnchor) return; // still can't find it — card stays stale
+      pushSuggestions(suggestionsRef.current.map((s) =>
+        s.id === id ? { ...s, anchor: freshAnchor, status: 'pending' as const } : s
+      ));
+    },
+    [editor, pushSuggestions]
+  );
+
+  // Staleness sweep on every markdown change (pending + reviewing only; stale cards are already stale)
   useEffect(() => {
     if (!editor || suggestionsRef.current.length === 0) return;
     const doc = editor.state.doc;
@@ -268,7 +376,9 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
   }, [editor, appendNewSuggestions]);
 
   return {
-    suggestions: suggestions.filter((s) => s.status === 'pending' || s.status === 'reviewing'),
+    suggestions: suggestions.filter(
+      (s) => s.status === 'pending' || s.status === 'reviewing' || s.status === 'stale'
+    ),
     isAnalyzing,
     scanningLabel,
     activeSuggestionId,
@@ -277,6 +387,8 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     showSuggestion,
     acceptSuggestion,
     rejectSuggestion,
+    refineSuggestion,
+    tryAgainSuggestion,
     dismissSuggestion,
   };
 }

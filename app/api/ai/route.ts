@@ -78,17 +78,22 @@ Include a "title" field (3–5 words, e.g. "Could be more direct").`;
   }
 
   if (req.task === 'refine') {
-    return `The user wants to refine a previous suggestion.
+    return `The user is refining an AI suggestion for a specific piece of text.
 
-Prior suggestion:
-${req.priorSuggestion}
+Original text (use this EXACTLY as anchor_text):
+"${req.originalAnchorText ?? req.priorSuggestion}"
+
+Current suggested replacement:
+"${req.currentReplacement ?? '(none provided)'}"
 
 Refinement request: "${req.refinementPrompt}"
 
 Full document for reference:
 ${req.document}
 
-Return a single revised suggestion.`;
+Return exactly one revised suggestion.
+The anchor_text MUST equal the original text above, verbatim.
+Include a "title" field (3–5 words).`;
   }
 
   return `Analyze this document:\n\n${req.document}`;

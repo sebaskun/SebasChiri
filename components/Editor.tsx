@@ -91,6 +91,8 @@ export default function Editor() {
     showSuggestion,
     acceptSuggestion,
     rejectSuggestion,
+    refineSuggestion,
+    tryAgainSuggestion,
     dismissSuggestion,
   } = useAISuggestions(editor, markdown);
 
@@ -264,6 +266,8 @@ export default function Editor() {
           onShow={showSuggestion}
           onAccept={acceptSuggestion}
           onReject={rejectSuggestion}
+          onRefine={refineSuggestion}
+          onTryAgain={tryAgainSuggestion}
           onDismiss={dismissSuggestion}
           onRemove={handleRemove}
         />

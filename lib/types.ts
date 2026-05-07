@@ -33,6 +33,8 @@ export interface AIRequest {
   // For 'refine'
   priorSuggestion?: string;
   refinementPrompt?: string;
+  originalAnchorText?: string;
+  currentReplacement?: string;
 }
 
 export interface AIResponse {
@@ -61,6 +63,8 @@ export interface CommentSuggestion {
   reason: string;
   replacement?: string;
   sectionContent?: string;
-  status: 'pending' | 'reviewing' | 'dismissed';
+  status: 'pending' | 'reviewing' | 'stale' | 'dismissed';
+  isRefining?: boolean;
+  refineError?: boolean;
   createdAt: number;
 }

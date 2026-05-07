@@ -16,6 +16,8 @@ interface CommentsPanelProps {
   onShow: (id: string) => void;
   onAccept: (id: string) => void;
   onReject: (id: string) => void;
+  onRefine: (id: string, prompt: string) => void;
+  onTryAgain: (id: string) => void;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
 }
@@ -30,6 +32,8 @@ export default function CommentsPanel({
   onShow,
   onAccept,
   onReject,
+  onRefine,
+  onTryAgain,
   onDismiss,
   onRemove,
 }: CommentsPanelProps) {
@@ -67,6 +71,8 @@ export default function CommentsPanel({
             onShow={onShow}
             onAccept={onAccept}
             onReject={onReject}
+            onRefine={onRefine}
+            onTryAgain={onTryAgain}
             onDismiss={onDismiss}
             onRemove={onRemove}
           />
