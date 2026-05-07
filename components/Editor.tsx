@@ -75,6 +75,7 @@ export default function Editor() {
   const {
     suggestions,
     isAnalyzing,
+    scanningLabel,
     activeSuggestionId,
     setActiveSuggestionId,
     showSuggestion,
@@ -181,6 +182,7 @@ export default function Editor() {
         <CommentsPanel
           suggestions={suggestions}
           isAnalyzing={isAnalyzing}
+          scanningLabel={scanningLabel}
           activeSuggestionId={activeSuggestionId}
           focusKey={focusKey}
           onFocus={handleFocusSuggestion}

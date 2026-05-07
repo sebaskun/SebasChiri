@@ -68,10 +68,10 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
       ref={ref}
       onClick={() => onFocus(suggestion.id, { selectAnchor: true })}
       className={`
-        group rounded-lg border p-3 cursor-pointer transition-all text-sm
+        group rounded-xl border p-3.5 cursor-pointer transition-all text-sm
         ${isActive
-          ? 'border-gray-400 bg-white shadow-md'
-          : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm'
+          ? 'border-gray-300 bg-white shadow-sm'
+          : 'border-gray-150 bg-white hover:border-gray-200 hover:shadow-sm'
         }
       `}
     >
@@ -92,6 +92,11 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
         </button>
       </div>
 
+      {/* Title */}
+      {suggestion.title && (
+        <p className="text-sm font-medium text-gray-800 mb-1">{suggestion.title}</p>
+      )}
+
       {/* Anchor preview */}
       {suggestion.anchor && (
         <p className="text-xs text-gray-400 italic mb-1.5 truncate">
@@ -100,7 +105,7 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
       )}
 
       {/* Reason */}
-      <p className="text-gray-700 leading-snug mb-3">{suggestion.reason}</p>
+      <p className="text-xs text-gray-500 leading-snug mb-3">{suggestion.reason}</p>
 
       {/* Actions */}
       <div className="flex gap-2">

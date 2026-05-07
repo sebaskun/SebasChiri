@@ -6,6 +6,7 @@ export interface AISuggestion {
   type: SuggestionType;
   category: SuggestionCategory;
   anchor_text: string;
+  title: string;
   reason: string;
   replacement?: string;
   section_content?: string;
@@ -56,6 +57,7 @@ export interface CommentSuggestion {
   type: SuggestionType;
   category: SuggestionCategory;
   anchor: CommentAnchor | null;
+  title: string;
   reason: string;
   replacement?: string;
   sectionContent?: string;

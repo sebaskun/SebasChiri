@@ -9,6 +9,7 @@ type FocusOptions = { selectAnchor?: boolean };
 interface CommentsPanelProps {
   suggestions: CommentSuggestion[];
   isAnalyzing: boolean;
+  scanningLabel: string | null;
   activeSuggestionId: string | null;
   focusKey: number;
   onFocus: (id: string, options?: FocusOptions) => void;
@@ -22,6 +23,7 @@ interface CommentsPanelProps {
 export default function CommentsPanel({
   suggestions,
   isAnalyzing,
+  scanningLabel,
   activeSuggestionId,
   focusKey,
   onFocus,
@@ -31,7 +33,7 @@ export default function CommentsPanel({
   onDismiss,
   onRemove,
 }: CommentsPanelProps) {
-  const isVisible = isAnalyzing || suggestions.length > 0;
+  const isVisible = isAnalyzing || !!scanningLabel || suggestions.length > 0;
 
   return (
     <div
@@ -48,13 +50,13 @@ export default function CommentsPanel({
             ? `${suggestions.length} suggestion${suggestions.length === 1 ? '' : 's'}`
             : 'Suggestions'}
         </span>
-        {isAnalyzing && (
+        {(isAnalyzing || !!scanningLabel) && (
           <Loader2 size={12} className="text-gray-400 animate-spin" />
         )}
       </div>
 
       {/* Cards */}
-      <div className="flex flex-col gap-2 p-3">
+      <div className="flex flex-col gap-3 p-3">
         {suggestions.map((s) => (
           <CommentCard
             key={s.id}
@@ -69,8 +71,11 @@ export default function CommentsPanel({
             onRemove={onRemove}
           />
         ))}
-        {suggestions.length === 0 && isAnalyzing && (
-          <p className="text-xs text-gray-400 text-center py-4">Analyzing document…</p>
+        {scanningLabel && (
+          <p className="text-xs text-gray-400 text-center py-3">🤖 {scanningLabel}…</p>
+        )}
+        {suggestions.length === 0 && isAnalyzing && !scanningLabel && (
+          <p className="text-xs text-gray-400 text-center py-3">🤖 Reviewing document…</p>
         )}
       </div>
     </div>

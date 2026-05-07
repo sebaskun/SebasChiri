@@ -102,17 +102,20 @@ body {
   animation: comment-card-flash 0.85s ease-out;
 }
 
-/* Inline diff decorations */
+/* Inline diff decorations — GitHub PR style */
 .diff-deletion {
   text-decoration: line-through;
-  color: #dc2626;
-  background-color: #fee2e2;
-  border-radius: 2px;
+  text-decoration-thickness: 1px;
+  color: #b91c1c;
+  background-color: #ffebe9;
+  border-radius: 3px;
+  padding: 0 2px;
 }
 
 .diff-insertion {
-  color: #16a34a;
-  background-color: #dcfce7;
-  border-radius: 2px;
-  margin-left: 2px;
+  color: #166534;
+  background-color: #e6ffec;
+  border-radius: 3px;
+  padding: 0 2px;
+  margin-left: 3px;
 }

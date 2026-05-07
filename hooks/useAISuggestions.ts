@@ -33,6 +33,7 @@ function extractOutline(editor: Editor): string[] {
 export function useAISuggestions(editor: Editor | null, markdown: string) {
   const [suggestions, setSuggestions] = useState<CommentSuggestion[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [scanningLabel, setScanningLabel] = useState<string | null>(null);
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
 
   const suggestionsRef = useRef<CommentSuggestion[]>([]);
@@ -66,6 +67,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
           type: s.type,
           category: s.category,
           anchor,
+          title: s.title ?? '',
           reason: s.reason,
           replacement: s.replacement,
           sectionContent: s.section_content,
@@ -162,6 +164,8 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     const runParagraphScan = async (content: string, outline: string[]) => {
       if (activeScansRef.current >= MAX_PARALLEL_SCANS) return;
       activeScansRef.current++;
+      const label = content.length > 28 ? content.slice(0, 28).trimEnd() + '…' : content;
+      setScanningLabel(`Reviewing "${label}"`);
       try {
         const response = await requestAI({
           task: 'analyze',
@@ -175,11 +179,13 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
         console.error('[paragraph scan]', err);
       } finally {
         activeScansRef.current--;
+        if (activeScansRef.current === 0) setScanningLabel(null);
       }
     };
 
     const runStructuralScan = async (doc: string) => {
       setIsAnalyzing(true);
+      setScanningLabel('Reviewing document structure');
       try {
         const response = await requestAI({ task: 'structural', document: doc });
         appendNewSuggestions(response.suggestions, editor.state.doc);
@@ -188,6 +194,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
         console.error('[structural scan]', err);
       } finally {
         setIsAnalyzing(false);
+        setScanningLabel(null);
       }
     };
 
@@ -241,6 +248,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
   return {
     suggestions: suggestions.filter((s) => s.status === 'pending' || s.status === 'reviewing'),
     isAnalyzing,
+    scanningLabel,
     activeSuggestionId,
     setActiveSuggestionId,
     showSuggestion,
