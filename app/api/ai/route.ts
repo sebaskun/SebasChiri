@@ -59,18 +59,19 @@ ${req.document}`;
 
   if (req.task === 'rewrite' && req.selection) {
     const ctx = req.selection;
-    return `The user selected this text and wants: "${req.instruction ?? 'improve it'}".
+    return `The user selected the following text and wants: "${req.instruction ?? 'improve it'}".
 
-Selected text:
-${ctx.text}
+Selected text (use this EXACTLY as anchor_text):
+"${ctx.text}"
 
 Context before: ${ctx.contextBefore}
-Context after: ${ctx.contextAfter}
+Context after:  ${ctx.contextAfter}
 
 Full document for reference:
 ${req.document}
 
-Return a single rewrite suggestion for the selected text.`;
+Return exactly one suggestion. The anchor_text field MUST equal the selected text above, verbatim.
+Include a "title" field (3–5 words, e.g. "Could be more direct").`;
   }
 
   if (req.task === 'refine') {

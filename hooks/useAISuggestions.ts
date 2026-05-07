@@ -84,6 +84,28 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     [pushSuggestions]
   );
 
+  const addReviewingSuggestion = useCallback(
+    (incoming: AISuggestion): boolean => {
+      if (!editor) return false;
+      const anchor = resolveAnchor(editor.state.doc, incoming.anchor_text);
+      if (!anchor) return false;
+      const item: CommentSuggestion = {
+        id: nanoid(),
+        type: incoming.type,
+        category: incoming.category,
+        anchor,
+        title: incoming.title ?? '',
+        reason: incoming.reason,
+        replacement: incoming.replacement,
+        status: 'reviewing',
+        createdAt: Date.now(),
+      };
+      pushSuggestions([...suggestionsRef.current, item]);
+      return true;
+    },
+    [editor, pushSuggestions]
+  );
+
   const showSuggestion = useCallback(
     (id: string) => {
       const next = suggestionsRef.current.map((s) =>
@@ -251,6 +273,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     scanningLabel,
     activeSuggestionId,
     setActiveSuggestionId,
+    addReviewingSuggestion,
     showSuggestion,
     acceptSuggestion,
     rejectSuggestion,

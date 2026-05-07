@@ -7,6 +7,8 @@ import { useAISuggestions } from '@/hooks/useAISuggestions';
 import Toolbar from './Toolbar';
 import StatusBar from './StatusBar';
 import CommentsPanel from './CommentsPanel';
+import SelectionToolbar, { SelectionToolbarLoading } from './SelectionToolbar';
+import { requestAI, AIError } from '@/lib/openrouter';
 
 const STORAGE_KEY = 'chiri-document';
 
@@ -34,8 +36,13 @@ export default function Editor() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [creditsRefreshKey, setCreditsRefreshKey] = useState(0);
   const [focusKey, setFocusKey] = useState(0);
+  const [selectionRect, setSelectionRect] = useState<DOMRect | null>(null);
+  const [isRewriting, setIsRewriting] = useState(false);
   const shouldSelectAnchorRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const markdownRef = useRef(markdown);
+  const lastSelectionRectRef = useRef<DOMRect | null>(null);
+  useEffect(() => { markdownRef.current = markdown; }, [markdown]);
 
   const refreshCredits = useCallback(() => setCreditsRefreshKey((k) => k + 1), []);
 
@@ -78,6 +85,7 @@ export default function Editor() {
     scanningLabel,
     activeSuggestionId,
     setActiveSuggestionId,
+    addReviewingSuggestion,
     showSuggestion,
     acceptSuggestion,
     rejectSuggestion,
@@ -165,8 +173,69 @@ export default function Editor() {
     prevIsAnalyzing.current = isAnalyzing;
   }, [isAnalyzing, refreshCredits]);
 
+  // Show floating toolbar when text is selected
+  useEffect(() => {
+    if (!editor) return;
+    const onSelectionUpdate = () => {
+      if (editor.state.selection.empty) {
+        setSelectionRect(null);
+        return;
+      }
+      const nativeSel = window.getSelection();
+      if (!nativeSel || nativeSel.rangeCount === 0) return;
+      const rect = nativeSel.getRangeAt(0).getBoundingClientRect();
+      if (rect.width > 0) {
+        lastSelectionRectRef.current = rect;
+        setSelectionRect(rect);
+      }
+    };
+    editor.on('selectionUpdate', onSelectionUpdate);
+    return () => { editor.off('selectionUpdate', onSelectionUpdate); };
+  }, [editor]);
+
+  const handleSelectionRewrite = useCallback(async (instruction: string) => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    const selectedText = editor.state.doc.textBetween(from, to, ' ');
+    if (!selectedText.trim()) return;
+
+    const docSize = editor.state.doc.content.size;
+    const contextBefore = editor.state.doc.textBetween(Math.max(0, from - 100), from, ' ');
+    const contextAfter  = editor.state.doc.textBetween(to, Math.min(docSize, to + 100), ' ');
+
+    setSelectionRect(null);
+    setIsRewriting(true);
+    try {
+      const response = await requestAI({
+        task: 'rewrite',
+        document: markdownRef.current,
+        selection: { text: selectedText, contextBefore, contextAfter },
+        instruction,
+      });
+      const suggestion = response.suggestions[0];
+      if (suggestion) addReviewingSuggestion(suggestion);
+    } catch (err) {
+      if (!(err instanceof AIError && err.code === 'no_key')) {
+        console.error('[selection rewrite]', err);
+      }
+    } finally {
+      setIsRewriting(false);
+      refreshCredits();
+    }
+  }, [editor, addReviewingSuggestion, refreshCredits]);
+
   return (
     <div className="flex flex-col h-screen bg-white">
+      {selectionRect && !isRewriting && (
+        <SelectionToolbar
+          rect={selectionRect}
+          onAction={handleSelectionRewrite}
+          onDismiss={() => setSelectionRect(null)}
+        />
+      )}
+      {isRewriting && lastSelectionRectRef.current && (
+        <SelectionToolbarLoading rect={lastSelectionRectRef.current} />
+      )}
       <Toolbar editor={editor} />
       <div className="flex flex-1 min-h-0">
         {/* Editor column */}
