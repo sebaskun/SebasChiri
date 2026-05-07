@@ -14,6 +14,17 @@ const CATEGORY_COLORS: Record<SuggestionCategory, { dot: string; badge: string }
   style:     { dot: 'bg-pink-400',   badge: 'bg-pink-50 text-pink-700'   },
 };
 
+function conciseText(text: string, maxLength = 118): string {
+  const firstSentence = text.split(/(?<=[.!?])\s+/)[0] ?? text;
+  if (firstSentence.length <= maxLength) return firstSentence;
+  return firstSentence.slice(0, maxLength).trimEnd() + '...';
+}
+
+function fallbackTitle(text: string): string {
+  const words = text.replace(/[.!?]/g, '').split(/\s+/).filter(Boolean).slice(0, 5);
+  return words.length > 0 ? words.join(' ') : 'Suggested refinement';
+}
+
 interface CommentCardProps {
   suggestion: CommentSuggestion;
   isActive: boolean;
@@ -62,16 +73,18 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
   const isDeletion = suggestion.replacement === '';
   const hasReplacement = suggestion.replacement !== undefined && !isDeletion;
   const isReviewing = suggestion.status === 'reviewing';
+  const title = suggestion.title || fallbackTitle(suggestion.reason);
+  const reason = conciseText(suggestion.reason);
 
   return (
     <div
       ref={ref}
       onClick={() => onFocus(suggestion.id, { selectAnchor: true })}
       className={`
-        group rounded-xl border p-3.5 cursor-pointer transition-all text-sm
+        comment-card-enter group rounded-lg border p-4 cursor-pointer text-sm shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all duration-200
         ${isActive
-          ? 'border-gray-300 bg-white shadow-sm'
-          : 'border-gray-150 bg-white hover:border-gray-200 hover:shadow-sm'
+          ? 'border-indigo-200 bg-white shadow-[0_14px_32px_rgba(79,70,229,0.10)]'
+          : 'border-gray-200/80 bg-white/95 hover:-translate-y-0.5 hover:border-gray-300/80 hover:shadow-[0_12px_28px_rgba(15,23,42,0.07)]'
         }
       `}
     >
@@ -93,41 +106,39 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
       </div>
 
       {/* Title */}
-      {suggestion.title && (
-        <p className="text-sm font-medium text-gray-800 mb-1">{suggestion.title}</p>
-      )}
+      <p className="mb-1 text-sm font-medium leading-snug text-gray-800">{title}</p>
 
       {/* Anchor preview */}
       {suggestion.anchor && (
-        <p className="text-xs text-gray-400 italic mb-1.5 truncate">
+        <p className="mb-2 truncate text-xs italic text-gray-400">
           &quot;{suggestion.anchor.originalText}&quot;
         </p>
       )}
 
       {/* Reason */}
-      <p className="text-xs text-gray-500 leading-snug mb-3">{suggestion.reason}</p>
+      <p className="mb-3 text-xs leading-5 text-gray-500">{reason}</p>
 
       {/* Actions */}
       <div className="flex gap-2">
         {hasReplacement && !isReviewing && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onShow(suggestion.id); }}
-            className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors"
-          >
-            Show suggestion
-          </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onShow(suggestion.id); }}
+              className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 transition-colors hover:bg-gray-50"
+            >
+              Show suggestion
+            </button>
         )}
         {isReviewing && (
           <>
             <button
               onClick={(e) => { e.stopPropagation(); onAccept(suggestion.id); }}
-              className="flex-1 text-xs px-2 py-1 rounded border border-green-300 hover:bg-green-50 text-green-700 transition-colors"
+              className="flex-1 rounded-md border border-green-200 px-2 py-1 text-xs text-green-700 transition-colors hover:bg-green-50"
             >
               Accept
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); onReject(suggestion.id); }}
-              className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors"
+              className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-50"
             >
               Reject
             </button>
@@ -136,7 +147,7 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
         {isDeletion && (
           <button
             onClick={(e) => { e.stopPropagation(); onRemove(suggestion.id); }}
-            className="flex-1 text-xs px-2 py-1 rounded border border-red-200 hover:bg-red-50 text-red-600 transition-colors"
+            className="flex-1 rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 transition-colors hover:bg-red-50"
           >
             Remove
           </button>
@@ -144,7 +155,7 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
         {!isReviewing && (
           <button
             onClick={(e) => { e.stopPropagation(); onDismiss(suggestion.id); }}
-            className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors"
+            className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-500 transition-colors hover:bg-gray-50"
           >
             Dismiss
           </button>

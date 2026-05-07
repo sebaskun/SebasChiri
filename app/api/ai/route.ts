@@ -10,6 +10,7 @@ Tone rules for your "reason" field:
 - Be warm and constructive, not critical. Say "this could land better as..." not "this is incorrect".
 - Use casual, direct language. "This feels a bit vague — want to try something more specific?" beats "This statement lacks specificity."
 - Focus on what would make the writing stronger, not what's wrong.
+- Keep reasons short: one actionable sentence, ideally under 120 characters.
 - If something is clearly test/placeholder text, gently note it without being condescending.
 - Ignore intentional informality, casual greetings, and conversational asides — don't flag these as tone problems unless they clearly clash with the rest of the document.
 
@@ -20,6 +21,7 @@ Suggestion rules:
 - Limit to 3 suggestions per response. Pick the most impactful ones.
 - Prefer surgical changes over broad rewrites.
 - When suggesting that text should be removed entirely, use type "rewrite" with replacement set to "" (empty string).
+- Include a concise title for every suggestion: 3–5 words, no punctuation.
 
 Response format:
 {
@@ -28,6 +30,7 @@ Response format:
       "type": "rewrite" | "comment" | "new_section" | "format",
       "category": "clarity" | "tone" | "structure" | "code" | "grammar" | "style",
       "anchor_text": "<exact substring from the document>",
+      "title": "<3-5 word concise title>",
       "reason": "<one friendly sentence>",
       "replacement": "<new text for rewrite/format; empty string to delete>",
       "section_content": "<markdown, for new_section only>",

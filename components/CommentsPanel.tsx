@@ -38,13 +38,13 @@ export default function CommentsPanel({
   return (
     <div
       className={`
-        flex flex-col border-l border-gray-200 bg-gray-50 overflow-y-auto
+        flex flex-col border-l border-gray-200/80 bg-gray-50/70 overflow-y-auto
         transition-all duration-300 ease-in-out shrink-0
-        ${isVisible ? 'w-72' : 'w-0 border-l-0 overflow-hidden'}
+        ${isVisible ? 'w-80' : 'w-0 border-l-0 overflow-hidden'}
       `}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-200 bg-white sticky top-0">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200/80 bg-white/85 px-4 py-3 backdrop-blur">
         <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
           {suggestions.length > 0
             ? `${suggestions.length} suggestion${suggestions.length === 1 ? '' : 's'}`
@@ -56,7 +56,7 @@ export default function CommentsPanel({
       </div>
 
       {/* Cards */}
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-4 p-4">
         {suggestions.map((s) => (
           <CommentCard
             key={s.id}
@@ -72,10 +72,10 @@ export default function CommentsPanel({
           />
         ))}
         {scanningLabel && (
-          <p className="text-xs text-gray-400 text-center py-3">🤖 {scanningLabel}…</p>
+          <p className="comment-card-enter text-xs text-gray-400 text-center py-3">{scanningLabel}...</p>
         )}
         {suggestions.length === 0 && isAnalyzing && !scanningLabel && (
-          <p className="text-xs text-gray-400 text-center py-3">🤖 Reviewing document…</p>
+          <p className="comment-card-enter text-xs text-gray-400 text-center py-3">Reviewing document...</p>
         )}
       </div>
     </div>

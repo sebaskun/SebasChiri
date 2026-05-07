@@ -6,7 +6,7 @@ export interface AISuggestion {
   type: SuggestionType;
   category: SuggestionCategory;
   anchor_text: string;
-  title: string;
+  title?: string;
   reason: string;
   replacement?: string;
   section_content?: string;

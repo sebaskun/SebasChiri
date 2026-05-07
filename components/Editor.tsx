@@ -7,7 +7,7 @@ import { useAISuggestions } from '@/hooks/useAISuggestions';
 import Toolbar from './Toolbar';
 import StatusBar from './StatusBar';
 import CommentsPanel from './CommentsPanel';
-import SelectionToolbar, { SelectionToolbarLoading } from './SelectionToolbar';
+import SelectionToolbar, { SelectionToolbarLoading, type SelectionAction } from './SelectionToolbar';
 import { requestAI, AIError } from '@/lib/openrouter';
 
 const STORAGE_KEY = 'chiri-document';
@@ -37,7 +37,9 @@ export default function Editor() {
   const [creditsRefreshKey, setCreditsRefreshKey] = useState(0);
   const [focusKey, setFocusKey] = useState(0);
   const [selectionRect, setSelectionRect] = useState<DOMRect | null>(null);
+  const [rewriteRect, setRewriteRect] = useState<DOMRect | null>(null);
   const [isRewriting, setIsRewriting] = useState(false);
+  const [rewriteLabel, setRewriteLabel] = useState('Thinking');
   const shouldSelectAnchorRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markdownRef = useRef(markdown);
@@ -127,9 +129,10 @@ export default function Editor() {
       }).run();
     }
 
-    // Find by class + dataset. ProseMirror can split inline decorations, so pulse every segment.
+    // Find by dataset. ProseMirror can split inline decorations, and reviewing diffs
+    // use their own classes, so keep the interaction tied to the suggestion id.
     const elements = Array.from(
-      editor.view.dom.querySelectorAll<HTMLElement>('.suggestion-highlight')
+      editor.view.dom.querySelectorAll<HTMLElement>('[data-suggestion-id]')
     ).filter((el) => el.dataset.suggestionId === activeSuggestionId);
 
     elements.forEach((el) => {
@@ -150,13 +153,13 @@ export default function Editor() {
     }
   }, [activeSuggestionId, focusKey, editor, suggestions]);
 
-  // Click on highlighted text in editor → focus the matching card
+  // Click on highlighted text or inline diff in editor → focus the matching card.
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom;
 
     const handleClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement).closest<HTMLElement>('.suggestion-highlight');
+      const target = (e.target as HTMLElement).closest<HTMLElement>('[data-suggestion-id]');
       if (target?.dataset.suggestionId) {
         handleFocusSuggestion(target.dataset.suggestionId);
       }
@@ -193,7 +196,7 @@ export default function Editor() {
     return () => { editor.off('selectionUpdate', onSelectionUpdate); };
   }, [editor]);
 
-  const handleSelectionRewrite = useCallback(async (instruction: string) => {
+  const handleSelectionRewrite = useCallback(async ({ instruction, progressLabel }: SelectionAction) => {
     if (!editor) return;
     const { from, to } = editor.state.selection;
     const selectedText = editor.state.doc.textBetween(from, to, ' ');
@@ -204,6 +207,8 @@ export default function Editor() {
     const contextAfter  = editor.state.doc.textBetween(to, Math.min(docSize, to + 100), ' ');
 
     setSelectionRect(null);
+    setRewriteRect(selectionRect ?? lastSelectionRectRef.current);
+    setRewriteLabel(progressLabel);
     setIsRewriting(true);
     try {
       const response = await requestAI({
@@ -220,9 +225,10 @@ export default function Editor() {
       }
     } finally {
       setIsRewriting(false);
+      setRewriteRect(null);
       refreshCredits();
     }
-  }, [editor, addReviewingSuggestion, refreshCredits]);
+  }, [editor, selectionRect, addReviewingSuggestion, refreshCredits]);
 
   return (
     <div className="flex flex-col h-screen bg-white">
@@ -233,8 +239,8 @@ export default function Editor() {
           onDismiss={() => setSelectionRect(null)}
         />
       )}
-      {isRewriting && lastSelectionRectRef.current && (
-        <SelectionToolbarLoading rect={lastSelectionRectRef.current} />
+      {isRewriting && rewriteRect && (
+        <SelectionToolbarLoading rect={rewriteRect} label={rewriteLabel} />
       )}
       <Toolbar editor={editor} />
       <div className="flex flex-1 min-h-0">

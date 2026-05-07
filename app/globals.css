@@ -32,6 +32,11 @@ body {
   min-height: 400px;
 }
 
+.tiptap ::selection {
+  color: inherit;
+  background: rgba(199, 210, 254, 0.52);
+}
+
 /* Placeholder */
 .tiptap p.is-editor-empty:first-child::before {
   color: #adb5bd;
@@ -56,20 +61,20 @@ body {
 
 /* Suggestion highlights */
 .suggestion-highlight {
-  border-radius: 2px;
-  transition: background-color 0.2s;
+  border-radius: 3px;
+  transition: background-color 0.2s, box-shadow 0.2s, filter 0.2s;
   cursor: pointer;
 }
-.suggestion-highlight--clarity   { background-color: #dbeafe; }
-.suggestion-highlight--tone      { background-color: #ede9fe; }
-.suggestion-highlight--structure { background-color: #ffedd5; }
-.suggestion-highlight--code      { background-color: #cffafe; }
-.suggestion-highlight--grammar   { background-color: #dcfce7; }
-.suggestion-highlight--style     { background-color: #fce7f3; }
+.suggestion-highlight--clarity   { background-color: rgba(199, 210, 254, 0.54); }
+.suggestion-highlight--tone      { background-color: rgba(221, 214, 254, 0.56); }
+.suggestion-highlight--structure { background-color: rgba(254, 215, 170, 0.48); }
+.suggestion-highlight--code      { background-color: rgba(186, 230, 253, 0.52); }
+.suggestion-highlight--grammar   { background-color: rgba(187, 247, 208, 0.50); }
+.suggestion-highlight--style     { background-color: rgba(251, 207, 232, 0.52); }
 
 .suggestion-highlight.is-active {
-  filter: brightness(0.88);
-  outline: 2px solid rgba(99, 102, 241, 0.5);
+  filter: brightness(0.96);
+  outline: 2px solid rgba(129, 140, 248, 0.42);
   outline-offset: 2px;
 }
 
@@ -102,20 +107,52 @@ body {
   animation: comment-card-flash 0.85s ease-out;
 }
 
-/* Inline diff decorations — GitHub PR style */
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.selection-toolbar {
+  animation: surface-enter 0.16s ease-out;
+}
+
+.comment-card-enter {
+  animation: surface-enter 0.2s ease-out;
+}
+
+@keyframes diff-enter {
+  from {
+    opacity: 0;
+    filter: saturate(0.8);
+  }
+  to {
+    opacity: 1;
+    filter: saturate(1);
+  }
+}
+
+/* Inline diff decorations */
 .diff-deletion {
   text-decoration: line-through;
   text-decoration-thickness: 1px;
-  color: #b91c1c;
-  background-color: #ffebe9;
+  color: #9f1239;
+  background-color: rgba(255, 228, 230, 0.82);
   border-radius: 3px;
   padding: 0 2px;
+  animation: diff-enter 0.18s ease-out;
 }
 
 .diff-insertion {
   color: #166534;
-  background-color: #e6ffec;
+  background-color: rgba(220, 252, 231, 0.9);
   border-radius: 3px;
   padding: 0 2px;
   margin-left: 3px;
+  animation: diff-enter 0.22s ease-out;
 }
