@@ -85,3 +85,7 @@ npm run start
 | Icons | lucide-react |
 | AI | OpenRouter (default: `google/gemini-2.5-flash-lite`) |
 | IDs | nanoid |
+
+## Claude conversation
+
+[Claude session transcript](./claude-convo.txt)
