@@ -11,6 +11,15 @@ const MIN_PARAGRAPH_LENGTH = 20;
 const MAX_PARALLEL_SCANS = 2;
 const STRUCTURAL_COOLDOWN_MS = 30_000;
 
+function getCurrentBlockPos(editor: Editor): number {
+  const { $anchor } = editor.state.selection;
+  return $anchor.depth > 0 ? $anchor.before($anchor.depth) : -1;
+}
+
+function isExpectedBackgroundAIError(err: unknown): boolean {
+  return err instanceof AIError && (err.code === 'no_key' || err.code === 'parse_error');
+}
+
 function extractOutline(editor: Editor): string[] {
   const headings: string[] = [];
   editor.state.doc.descendants((node) => {
@@ -116,7 +125,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
         });
         appendNewSuggestions(response.suggestions, editor.state.doc);
       } catch (err) {
-        if (err instanceof AIError && err.code === 'no_key') return;
+        if (isExpectedBackgroundAIError(err)) return;
         console.error('[paragraph scan]', err);
       } finally {
         activeScansRef.current--;
@@ -129,7 +138,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
         const response = await requestAI({ task: 'structural', document: doc });
         appendNewSuggestions(response.suggestions, editor.state.doc);
       } catch (err) {
-        if (err instanceof AIError && err.code === 'no_key') return;
+        if (isExpectedBackgroundAIError(err)) return;
         console.error('[structural scan]', err);
       } finally {
         setIsAnalyzing(false);
@@ -137,13 +146,17 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     };
 
     const onSelectionUpdate = () => {
-      const { $anchor } = editor.state.selection;
-      const currentBlockPos = $anchor.before($anchor.depth);
+      if (!editor.state.selection.empty) {
+        prevBlockPosRef.current = getCurrentBlockPos(editor);
+        return;
+      }
+
+      const currentBlockPos = getCurrentBlockPos(editor);
 
       if (prevBlockPosRef.current !== -1 && currentBlockPos !== prevBlockPosRef.current) {
         try {
           const oldNode = editor.state.doc.nodeAt(prevBlockPosRef.current);
-          if (oldNode) {
+          if (oldNode && oldNode.type.name === 'paragraph') {
             const content = oldNode.textContent.trim();
             if (content.length >= MIN_PARAGRAPH_LENGTH && !scannedParagraphsRef.current.has(content)) {
               scannedParagraphsRef.current.add(content);

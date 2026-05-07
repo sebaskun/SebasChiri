@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import type { CommentSuggestion, SuggestionCategory } from '@/lib/types';
+
+type FocusOptions = { selectAnchor?: boolean };
 
 const CATEGORY_COLORS: Record<SuggestionCategory, { dot: string; badge: string }> = {
   clarity:   { dot: 'bg-blue-400',   badge: 'bg-blue-50 text-blue-700'   },
@@ -14,20 +17,52 @@ const CATEGORY_COLORS: Record<SuggestionCategory, { dot: string; badge: string }
 interface CommentCardProps {
   suggestion: CommentSuggestion;
   isActive: boolean;
-  onFocus: (id: string) => void;
+  focusKey: number;
+  onFocus: (id: string, options?: FocusOptions) => void;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
-export default function CommentCard({ suggestion, isActive, onFocus, onDismiss, onRemove }: CommentCardProps) {
+export default function CommentCard({ suggestion, isActive, focusKey, onFocus, onDismiss, onRemove }: CommentCardProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const colors = CATEGORY_COLORS[suggestion.category];
+
+  useEffect(() => {
+    const card = ref.current;
+    if (!card) return;
+
+    if (!isActive) {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+      card.classList.remove('comment-card-flash');
+      return;
+    }
+
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    card.classList.remove('comment-card-flash');
+    void card.offsetWidth;
+    card.classList.add('comment-card-flash');
+
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => {
+      card.classList.remove('comment-card-flash');
+    }, 900);
+  }, [focusKey, isActive]);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    };
+  }, []);
+
   const label = suggestion.category.charAt(0).toUpperCase() + suggestion.category.slice(1);
   const isDeletion = suggestion.replacement === '';
   const hasReplacement = suggestion.replacement !== undefined && !isDeletion;
 
   return (
     <div
-      onClick={() => onFocus(suggestion.id)}
+      ref={ref}
+      onClick={() => onFocus(suggestion.id, { selectAnchor: true })}
       className={`
         group rounded-lg border p-3 cursor-pointer transition-all text-sm
         ${isActive
@@ -56,7 +91,7 @@ export default function CommentCard({ suggestion, isActive, onFocus, onDismiss, 
       {/* Anchor preview */}
       {suggestion.anchor && (
         <p className="text-xs text-gray-400 italic mb-1.5 truncate">
-          "{suggestion.anchor.originalText}"
+          &quot;{suggestion.anchor.originalText}&quot;
         </p>
       )}
 
@@ -67,7 +102,7 @@ export default function CommentCard({ suggestion, isActive, onFocus, onDismiss, 
       <div className="flex gap-2">
         {hasReplacement && (
           <button
-            onClick={(e) => { e.stopPropagation(); onFocus(suggestion.id); }}
+            onClick={(e) => { e.stopPropagation(); onFocus(suggestion.id, { selectAnchor: true }); }}
             className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors"
           >
             Show suggestion

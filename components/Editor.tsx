@@ -11,6 +11,7 @@ import CommentsPanel from './CommentsPanel';
 const STORAGE_KEY = 'chiri-document';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
+type FocusOptions = { selectAnchor?: boolean };
 
 const DEFAULT_CONTENT = `# Welcome to AI Co-Author
 
@@ -32,6 +33,8 @@ export default function Editor() {
   const [markdown, setMarkdown] = useState('');
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [creditsRefreshKey, setCreditsRefreshKey] = useState(0);
+  const [focusKey, setFocusKey] = useState(0);
+  const shouldSelectAnchorRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshCredits = useCallback(() => setCreditsRefreshKey((k) => k + 1), []);
@@ -66,7 +69,7 @@ export default function Editor() {
     editor.commands.setContent(saved ?? DEFAULT_CONTENT);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const md = (editor.storage as any).markdown.getMarkdown() as string;
-    setMarkdown(md);
+    queueMicrotask(() => setMarkdown(md));
   }, [editor]);
 
   const {
@@ -77,6 +80,13 @@ export default function Editor() {
     dismissSuggestion,
   } = useAISuggestions(editor, markdown);
 
+  // Always re-triggers the focus effect even when clicking the same card twice
+  const handleFocusSuggestion = useCallback((id: string, options: FocusOptions = {}) => {
+    shouldSelectAnchorRef.current = options.selectAnchor ?? false;
+    setActiveSuggestionId(id);
+    setFocusKey((k) => k + 1);
+  }, [setActiveSuggestionId]);
+
   const handleRemove = useCallback((id: string) => {
     const suggestion = suggestions.find((s) => s.id === id);
     if (!suggestion?.anchor || !editor) return;
@@ -84,26 +94,65 @@ export default function Editor() {
     dismissSuggestion(id);
   }, [suggestions, editor, dismissSuggestion]);
 
-  // Scroll editor to active suggestion's anchor and pulse highlight
+  // Pulse + scroll editor highlight when a suggestion is focused
   useEffect(() => {
-    if (!activeSuggestionId || !editor) return;
+    if (!editor) return;
+
+    editor.view.dom.querySelectorAll<HTMLElement>('.suggestion-highlight.is-active, .suggestion-highlight.is-pulsing').forEach((el) => {
+      el.classList.remove('is-active', 'is-pulsing');
+    });
+
+    if (!activeSuggestionId) return;
+
     const suggestion = suggestions.find((s) => s.id === activeSuggestionId);
-    if (!suggestion?.anchor) return;
+    const shouldSelectAnchor = shouldSelectAnchorRef.current;
+    shouldSelectAnchorRef.current = false;
 
-    const { from } = suggestion.anchor;
-    editor.commands.focus();
-    editor.commands.setTextSelection(from);
-
-    // Find the DOM element with the suggestion highlight and pulse it
-    const el = editor.view.dom.querySelector(
-      `[data-suggestion-id="${activeSuggestionId}"]`
-    ) as HTMLElement | null;
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('is-pulsing');
-      setTimeout(() => el.classList.remove('is-pulsing'), 1100);
+    if (shouldSelectAnchor && suggestion?.anchor) {
+      editor.chain().focus().setTextSelection({
+        from: suggestion.anchor.from,
+        to: suggestion.anchor.to,
+      }).run();
     }
-  }, [activeSuggestionId, editor, suggestions]);
+
+    // Find by class + dataset. ProseMirror can split inline decorations, so pulse every segment.
+    const elements = Array.from(
+      editor.view.dom.querySelectorAll<HTMLElement>('.suggestion-highlight')
+    ).filter((el) => el.dataset.suggestionId === activeSuggestionId);
+
+    elements.forEach((el) => {
+      el.classList.remove('is-pulsing'); // reset so animation restarts
+      void el.offsetWidth;              // force reflow
+      el.classList.add('is-active', 'is-pulsing');
+    });
+
+    elements[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    const timer = setTimeout(() => {
+      elements.forEach((el) => el.classList.remove('is-pulsing'));
+    }, 800);
+
+    return () => {
+      clearTimeout(timer);
+      elements.forEach((el) => el.classList.remove('is-pulsing'));
+    }
+  }, [activeSuggestionId, focusKey, editor, suggestions]);
+
+  // Click on highlighted text in editor → focus the matching card
+  useEffect(() => {
+    if (!editor) return;
+    const dom = editor.view.dom;
+
+    const handleClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement).closest<HTMLElement>('.suggestion-highlight');
+      if (target?.dataset.suggestionId) {
+        handleFocusSuggestion(target.dataset.suggestionId);
+      }
+    };
+
+    dom.addEventListener('click', handleClick);
+    return () => dom.removeEventListener('click', handleClick);
+  }, [editor, handleFocusSuggestion]);
 
   // Refresh credits after each AI analysis completes
   const prevIsAnalyzing = useRef(false);
@@ -130,7 +179,8 @@ export default function Editor() {
           suggestions={suggestions}
           isAnalyzing={isAnalyzing}
           activeSuggestionId={activeSuggestionId}
-          onFocus={setActiveSuggestionId}
+          focusKey={focusKey}
+          onFocus={handleFocusSuggestion}
           onDismiss={dismissSuggestion}
           onRemove={handleRemove}
         />

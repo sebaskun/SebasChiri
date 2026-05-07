@@ -4,11 +4,14 @@ import type { CommentSuggestion } from '@/lib/types';
 import CommentCard from './CommentCard';
 import { Loader2 } from 'lucide-react';
 
+type FocusOptions = { selectAnchor?: boolean };
+
 interface CommentsPanelProps {
   suggestions: CommentSuggestion[];
   isAnalyzing: boolean;
   activeSuggestionId: string | null;
-  onFocus: (id: string) => void;
+  focusKey: number;
+  onFocus: (id: string, options?: FocusOptions) => void;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
 }
@@ -17,6 +20,7 @@ export default function CommentsPanel({
   suggestions,
   isAnalyzing,
   activeSuggestionId,
+  focusKey,
   onFocus,
   onDismiss,
   onRemove,
@@ -50,6 +54,7 @@ export default function CommentsPanel({
             key={s.id}
             suggestion={s}
             isActive={s.id === activeSuggestionId}
+            focusKey={focusKey}
             onFocus={onFocus}
             onDismiss={onDismiss}
             onRemove={onRemove}

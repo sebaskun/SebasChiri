@@ -5,8 +5,6 @@ import type { CommentSuggestion } from './types';
 
 const pluginKey = new PluginKey<DecorationSet>('suggestions-highlight');
 
-const SUGGESTIONS_META = 'setSuggestions';
-
 export const SuggestionsHighlight = Extension.create({
   name: 'suggestionsHighlight',
 
