@@ -101,3 +101,18 @@ body {
 .comment-card-flash {
   animation: comment-card-flash 0.85s ease-out;
 }
+
+/* Inline diff decorations */
+.diff-deletion {
+  text-decoration: line-through;
+  color: #dc2626;
+  background-color: #fee2e2;
+  border-radius: 2px;
+}
+
+.diff-insertion {
+  color: #16a34a;
+  background-color: #dcfce7;
+  border-radius: 2px;
+  margin-left: 2px;
+}

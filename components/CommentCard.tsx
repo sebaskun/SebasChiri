@@ -19,11 +19,14 @@ interface CommentCardProps {
   isActive: boolean;
   focusKey: number;
   onFocus: (id: string, options?: FocusOptions) => void;
+  onShow: (id: string) => void;
+  onAccept: (id: string) => void;
+  onReject: (id: string) => void;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
-export default function CommentCard({ suggestion, isActive, focusKey, onFocus, onDismiss, onRemove }: CommentCardProps) {
+export default function CommentCard({ suggestion, isActive, focusKey, onFocus, onShow, onAccept, onReject, onDismiss, onRemove }: CommentCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const colors = CATEGORY_COLORS[suggestion.category];
@@ -58,6 +61,7 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
   const label = suggestion.category.charAt(0).toUpperCase() + suggestion.category.slice(1);
   const isDeletion = suggestion.replacement === '';
   const hasReplacement = suggestion.replacement !== undefined && !isDeletion;
+  const isReviewing = suggestion.status === 'reviewing';
 
   return (
     <div
@@ -100,13 +104,29 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
 
       {/* Actions */}
       <div className="flex gap-2">
-        {hasReplacement && (
+        {hasReplacement && !isReviewing && (
           <button
-            onClick={(e) => { e.stopPropagation(); onFocus(suggestion.id, { selectAnchor: true }); }}
+            onClick={(e) => { e.stopPropagation(); onShow(suggestion.id); }}
             className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors"
           >
             Show suggestion
           </button>
+        )}
+        {isReviewing && (
+          <>
+            <button
+              onClick={(e) => { e.stopPropagation(); onAccept(suggestion.id); }}
+              className="flex-1 text-xs px-2 py-1 rounded border border-green-300 hover:bg-green-50 text-green-700 transition-colors"
+            >
+              Accept
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); onReject(suggestion.id); }}
+              className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors"
+            >
+              Reject
+            </button>
+          </>
         )}
         {isDeletion && (
           <button
@@ -116,12 +136,14 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
             Remove
           </button>
         )}
-        <button
-          onClick={(e) => { e.stopPropagation(); onDismiss(suggestion.id); }}
-          className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors"
-        >
-          Dismiss
-        </button>
+        {!isReviewing && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onDismiss(suggestion.id); }}
+            className="flex-1 text-xs px-2 py-1 rounded border border-gray-200 hover:bg-gray-50 text-gray-500 transition-colors"
+          >
+            Dismiss
+          </button>
+        )}
       </div>
     </div>
   );

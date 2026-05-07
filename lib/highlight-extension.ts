@@ -16,13 +16,34 @@ export const SuggestionsHighlight = Extension.create({
           if (!dispatch) return false;
 
           const decorations = suggestions
-            .filter((s) => s.status === 'pending' && s.anchor)
-            .map((s) =>
-              Decoration.inline(s.anchor!.from, s.anchor!.to, {
-                class: `suggestion-highlight suggestion-highlight--${s.category}`,
-                'data-suggestion-id': s.id,
-              })
-            );
+            .filter((s) => (s.status === 'pending' || s.status === 'reviewing') && s.anchor)
+            .flatMap((s) => {
+              if (s.status === 'reviewing' && s.replacement) {
+                return [
+                  Decoration.inline(s.anchor!.from, s.anchor!.to, {
+                    class: 'diff-deletion',
+                    'data-suggestion-id': s.id,
+                  }),
+                  Decoration.widget(
+                    s.anchor!.to,
+                    () => {
+                      const span = document.createElement('span');
+                      span.className = 'diff-insertion';
+                      span.textContent = s.replacement!;
+                      span.dataset.suggestionId = s.id;
+                      return span;
+                    },
+                    { side: 1, key: `ins-${s.id}` }
+                  ),
+                ];
+              }
+              return [
+                Decoration.inline(s.anchor!.from, s.anchor!.to, {
+                  class: `suggestion-highlight suggestion-highlight--${s.category}`,
+                  'data-suggestion-id': s.id,
+                }),
+              ];
+            });
 
           const decoSet = DecorationSet.create(state.doc, decorations);
           dispatch(tr.setMeta(pluginKey, decoSet));

@@ -82,6 +82,50 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     [pushSuggestions]
   );
 
+  const showSuggestion = useCallback(
+    (id: string) => {
+      const next = suggestionsRef.current.map((s) =>
+        s.id === id ? { ...s, status: 'reviewing' as const } : s
+      );
+      pushSuggestions(next);
+    },
+    [pushSuggestions]
+  );
+
+  const acceptSuggestion = useCallback(
+    (id: string) => {
+      const s = suggestionsRef.current.find((s) => s.id === id);
+      if (!s?.anchor || !editor || s.replacement === undefined) return;
+      editor.chain().focus()
+        .deleteRange({ from: s.anchor.from, to: s.anchor.to })
+        .insertContentAt(s.anchor.from, s.replacement)
+        .run();
+      // Mark the updated paragraph as already-scanned so the paragraph-on-leave
+      // trigger doesn't immediately re-analyze text the user just approved.
+      try {
+        const $pos = editor.state.doc.resolve(s.anchor.from);
+        const paraText = $pos.node($pos.depth).textContent.trim();
+        if (paraText) scannedParagraphsRef.current.add(paraText);
+      } catch { /* anchor shifted, safe to skip */ }
+      const next = suggestionsRef.current.map((s) =>
+        s.id === id ? { ...s, status: 'dismissed' as const } : s
+      );
+      pushSuggestions(next);
+      setActiveSuggestionId((cur) => (cur === id ? null : cur));
+    },
+    [editor, pushSuggestions]
+  );
+
+  const rejectSuggestion = useCallback(
+    (id: string) => {
+      const next = suggestionsRef.current.map((s) =>
+        s.id === id ? { ...s, status: 'pending' as const } : s
+      );
+      pushSuggestions(next);
+    },
+    [pushSuggestions]
+  );
+
   const dismissSuggestion = useCallback(
     (id: string) => {
       const next = suggestionsRef.current.map((s) =>
@@ -97,12 +141,14 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
   useEffect(() => {
     if (!editor || suggestionsRef.current.length === 0) return;
     const doc = editor.state.doc;
+    const isActive = (s: (typeof suggestionsRef.current)[0]) =>
+      s.status === 'pending' || s.status === 'reviewing';
     const hasStale = suggestionsRef.current.some(
-      (s) => s.status === 'pending' && isSuggestionStale(doc, s)
+      (s) => isActive(s) && isSuggestionStale(doc, s)
     );
     if (!hasStale) return;
     const next = suggestionsRef.current.map((s) =>
-      s.status === 'pending' && isSuggestionStale(doc, s)
+      isActive(s) && isSuggestionStale(doc, s)
         ? { ...s, status: 'dismissed' as const }
         : s
     );
@@ -193,10 +239,13 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
   }, [editor, appendNewSuggestions]);
 
   return {
-    suggestions: suggestions.filter((s) => s.status === 'pending'),
+    suggestions: suggestions.filter((s) => s.status === 'pending' || s.status === 'reviewing'),
     isAnalyzing,
     activeSuggestionId,
     setActiveSuggestionId,
+    showSuggestion,
+    acceptSuggestion,
+    rejectSuggestion,
     dismissSuggestion,
   };
 }

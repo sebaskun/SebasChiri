@@ -77,6 +77,9 @@ export default function Editor() {
     isAnalyzing,
     activeSuggestionId,
     setActiveSuggestionId,
+    showSuggestion,
+    acceptSuggestion,
+    rejectSuggestion,
     dismissSuggestion,
   } = useAISuggestions(editor, markdown);
 
@@ -181,6 +184,9 @@ export default function Editor() {
           activeSuggestionId={activeSuggestionId}
           focusKey={focusKey}
           onFocus={handleFocusSuggestion}
+          onShow={showSuggestion}
+          onAccept={acceptSuggestion}
+          onReject={rejectSuggestion}
           onDismiss={dismissSuggestion}
           onRemove={handleRemove}
         />

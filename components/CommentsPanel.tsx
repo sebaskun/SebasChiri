@@ -12,6 +12,9 @@ interface CommentsPanelProps {
   activeSuggestionId: string | null;
   focusKey: number;
   onFocus: (id: string, options?: FocusOptions) => void;
+  onShow: (id: string) => void;
+  onAccept: (id: string) => void;
+  onReject: (id: string) => void;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
 }
@@ -22,6 +25,9 @@ export default function CommentsPanel({
   activeSuggestionId,
   focusKey,
   onFocus,
+  onShow,
+  onAccept,
+  onReject,
   onDismiss,
   onRemove,
 }: CommentsPanelProps) {
@@ -56,6 +62,9 @@ export default function CommentsPanel({
             isActive={s.id === activeSuggestionId}
             focusKey={focusKey}
             onFocus={onFocus}
+            onShow={onShow}
+            onAccept={onAccept}
+            onReject={onReject}
             onDismiss={onDismiss}
             onRemove={onRemove}
           />

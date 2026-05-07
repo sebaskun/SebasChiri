@@ -59,6 +59,6 @@ export interface CommentSuggestion {
   reason: string;
   replacement?: string;
   sectionContent?: string;
-  status: 'pending' | 'dismissed';
+  status: 'pending' | 'reviewing' | 'dismissed';
   createdAt: number;
 }
