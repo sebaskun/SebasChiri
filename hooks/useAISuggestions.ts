@@ -199,12 +199,22 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
 
         // Guard: suggestion may have been dismissed while the API call was in flight
         const current = suggestionsRef.current.find((s) => s.id === id);
-        if (!current || current.status === 'dismissed') return;
-
-        if (!incoming) {
+        if (!current || current.status === 'dismissed') {
           pushSuggestions(suggestionsRef.current.map((s) =>
             s.id === id ? { ...s, isRefining: false } : s
           ));
+          return;
+        }
+
+        if (!incoming || incoming.replacement === undefined) {
+          pushSuggestions(suggestionsRef.current.map((s) =>
+            s.id === id ? { ...s, isRefining: false, refineError: true } : s
+          ));
+          setTimeout(() => {
+            pushSuggestions(suggestionsRef.current.map((s) =>
+              s.id === id ? { ...s, refineError: false } : s
+            ));
+          }, 3000);
           return;
         }
 
@@ -235,7 +245,7 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
             : s
         ));
       } catch (err) {
-        if (isExpectedBackgroundAIError(err)) {
+        if (err instanceof AIError && err.code === 'no_key') {
           pushSuggestions(suggestionsRef.current.map((s) =>
             s.id === id ? { ...s, isRefining: false } : s
           ));
@@ -269,22 +279,27 @@ export function useAISuggestions(editor: Editor | null, markdown: string) {
     [editor, pushSuggestions]
   );
 
-  // Staleness sweep on every markdown change (pending + reviewing only; stale cards are already stale)
+  // Staleness sweep on every markdown change. Re-resolve shifted anchors before
+  // marking them stale so edits elsewhere do not dismiss unrelated suggestions.
   useEffect(() => {
     if (!editor || suggestionsRef.current.length === 0) return;
     const doc = editor.state.doc;
     const isActive = (s: (typeof suggestionsRef.current)[0]) =>
       s.status === 'pending' || s.status === 'reviewing';
-    const hasStale = suggestionsRef.current.some(
-      (s) => isActive(s) && isSuggestionStale(doc, s)
-    );
-    if (!hasStale) return;
-    const next = suggestionsRef.current.map((s) =>
-      isActive(s) && isSuggestionStale(doc, s)
-        ? { ...s, status: 'dismissed' as const }
-        : s
-    );
-    pushSuggestions(next);
+
+    let changed = false;
+    const next = suggestionsRef.current.map((s) => {
+      if (!isActive(s) || !s.anchor || !isSuggestionStale(doc, s)) return s;
+
+      const freshAnchor = resolveAnchorConfident(doc, s.anchor.originalText, s.anchor.from);
+      changed = true;
+
+      return freshAnchor
+        ? { ...s, anchor: freshAnchor }
+        : { ...s, status: 'dismissed' as const };
+    });
+
+    if (changed) pushSuggestions(next);
   }, [markdown, editor, pushSuggestions]);
 
   // Paragraph-on-leave + structural scan triggers

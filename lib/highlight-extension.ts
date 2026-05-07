@@ -19,6 +19,7 @@ export const SuggestionsHighlight = Extension.create({
             .filter((s) => (s.status === 'pending' || s.status === 'reviewing') && s.anchor)
             .flatMap((s) => {
               if (s.status === 'reviewing' && s.replacement) {
+                const insertionKey = `ins-${s.id}-${s.replacement}`;
                 return [
                   Decoration.inline(s.anchor!.from, s.anchor!.to, {
                     class: 'diff-deletion',
@@ -33,7 +34,7 @@ export const SuggestionsHighlight = Extension.create({
                       span.dataset.suggestionId = s.id;
                       return span;
                     },
-                    { side: 1, key: `ins-${s.id}` }
+                    { side: 1, key: insertionKey }
                   ),
                 ];
               }

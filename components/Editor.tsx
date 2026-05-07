@@ -9,6 +9,7 @@ import StatusBar from './StatusBar';
 import CommentsPanel from './CommentsPanel';
 import SelectionToolbar, { SelectionToolbarLoading, type SelectionAction } from './SelectionToolbar';
 import { requestAI, AIError } from '@/lib/openrouter';
+import { resolveAnchorConfident } from '@/lib/suggestions';
 
 const STORAGE_KEY = 'chiri-document';
 
@@ -106,7 +107,18 @@ export default function Editor() {
   const handleRemove = useCallback((id: string) => {
     const suggestion = suggestions.find((s) => s.id === id);
     if (!suggestion?.anchor || !editor) return;
-    editor.chain().focus().deleteRange(suggestion.anchor).run();
+
+    const freshAnchor = resolveAnchorConfident(
+      editor.state.doc,
+      suggestion.anchor.originalText,
+      suggestion.anchor.from
+    );
+    if (!freshAnchor) {
+      dismissSuggestion(id);
+      return;
+    }
+
+    editor.chain().focus().deleteRange(freshAnchor).run();
     dismissSuggestion(id);
   }, [suggestions, editor, dismissSuggestion]);
 

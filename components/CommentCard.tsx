@@ -180,38 +180,42 @@ export default function CommentCard({ suggestion, isActive, focusKey, onFocus, o
 
           {/* Refine input — shown when diff is visible */}
           {isReviewing && (
-            <div className="mt-2 flex items-center gap-1.5">
-              <input
-                value={refineText}
-                onChange={(e) => setRefineText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && refineText.trim()) {
-                    onRefine(suggestion.id, refineText.trim());
-                    setRefineText('');
-                  }
-                }}
-                onClick={(e) => e.stopPropagation()}
-                disabled={!!suggestion.isRefining}
-                placeholder={suggestion.refineError ? "Couldn't refine — try again" : 'Refine… e.g. make it shorter'}
-                className={`flex-1 rounded-md border px-2 py-1 text-xs outline-none disabled:opacity-50 ${
-                  suggestion.refineError
-                    ? 'border-red-300 bg-red-50 placeholder:text-red-400'
-                    : 'border-gray-200 bg-gray-50 placeholder:text-gray-400 focus:border-indigo-300'
-                }`}
-              />
+            <div className="mt-2">
               {suggestion.isRefining ? (
-                <Loader2 size={12} className="shrink-0 animate-spin text-gray-400" />
+                <div className="flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2">
+                  <Loader2 size={14} className="shrink-0 animate-spin text-indigo-500" />
+                  <span className="text-xs font-medium text-indigo-600">Refining suggestion…</span>
+                </div>
               ) : (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (refineText.trim()) { onRefine(suggestion.id, refineText.trim()); setRefineText(''); }
-                  }}
-                  disabled={!refineText.trim()}
-                  className="shrink-0 rounded p-1 text-gray-400 transition-colors hover:text-indigo-500 disabled:opacity-30"
-                >
-                  <Send size={12} />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    value={refineText}
+                    onChange={(e) => setRefineText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && refineText.trim()) {
+                        onRefine(suggestion.id, refineText.trim());
+                        setRefineText('');
+                      }
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    placeholder={suggestion.refineError ? "Couldn't refine — try again" : 'Refine… e.g. make it shorter'}
+                    className={`flex-1 rounded-md border px-2 py-1 text-xs outline-none ${
+                      suggestion.refineError
+                        ? 'border-red-300 bg-red-50 placeholder:text-red-400'
+                        : 'border-gray-200 bg-gray-50 placeholder:text-gray-400 focus:border-indigo-300'
+                    }`}
+                  />
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (refineText.trim()) { onRefine(suggestion.id, refineText.trim()); setRefineText(''); }
+                    }}
+                    disabled={!refineText.trim()}
+                    className="shrink-0 rounded p-1 text-gray-400 transition-colors hover:text-indigo-500 disabled:opacity-30"
+                  >
+                    <Send size={12} />
+                  </button>
+                </div>
               )}
             </div>
           )}
